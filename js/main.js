@@ -18,7 +18,7 @@ let room = null;
 /* ================= BOOT ================= */
 const bootLines = [
   ['samson.dev bios v2.7 ', 'hl', '☾'],
-  ['[ OK ] ', 'ok', 'mounting ~/brooklyn → ~/san-diego'],
+  ['[ OK ] ', 'ok', 'mounting ~/china → ~/brooklyn → ~/san-diego'],
   ['[ OK ] ', 'ok', 'loading math-cs.ko, data-science.ko'],
   ['[ OK ] ', 'ok', 'steeping tea (3 min, no more)'],
   ['[ OK ] ', 'ok', 'waking babylm (≤100M words)… still sleepy'],
