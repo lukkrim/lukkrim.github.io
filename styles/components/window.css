@@ -1,0 +1,43 @@
+/* Retro window cards (title bar + body) and the text styles used inside them */
+
+/* ---------- windows ---------- */
+.win {
+  background: var(--paper); color: var(--text);
+  border: 3px solid var(--ink); border-radius: var(--radius);
+  box-shadow: var(--shadow); overflow: hidden;
+  transition: transform .25s, box-shadow .25s;
+  scroll-margin-top: 24px;
+}
+.col-main .win:hover { transform: translate(-3px, -3px); box-shadow: 10px 10px 0 var(--ink); }
+.win-bar {
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--night-2); color: var(--cream);
+  font-family: var(--pix); font-size: 21px; padding: 4px 12px;
+  border-bottom: 3px solid var(--ink);
+}
+.win-bar b { width: 56px; height: 14px; background:
+  radial-gradient(circle, var(--rose) 5px, transparent 6px) 0 50% / 18px 14px no-repeat,
+  radial-gradient(circle, var(--yellow) 5px, transparent 6px) 19px 50% / 18px 14px no-repeat,
+  radial-gradient(circle, var(--mint) 5px, transparent 6px) 38px 50% / 18px 14px no-repeat; }
+.win-body { padding: 22px 26px 24px; }
+.win-body > p:first-child { margin-top: 0; }
+.win-yellow { background: #fff2c4; }
+.win-mint { background: #e2f8f0; }
+.win-pink { background: #ffe4ea; }
+.win-dark { background: #1a1c44; color: #dfe2ff; }
+.win-dark .win-bar { background: #2a2c63; }
+
+.h2 { font-family: var(--display); font-size: clamp(26px, 3.4vw, 36px); margin: 0; line-height: 1.05; color: var(--ink); }
+.h2.big { font-size: clamp(34px, 5vw, 56px); }
+.sub { margin: 4px 0 0; color: #5d5a80; font-size: .95rem; }
+.mini { font-family: var(--pix); font-weight: 400; font-size: 24px; color: #6a5acd; margin: 22px 0 6px; }
+.mini::before { content: '> '; color: var(--rose); }
+.small { font-size: .9rem; color: #55526f; }
+.role-row { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; align-items: flex-start; margin-bottom: 8px; }
+.date-chip { font-family: var(--pix); font-size: 19px; background: var(--ink); color: var(--yellow); padding: 1px 10px; border-radius: 6px; white-space: nowrap; }
+
+.quest h3, .sq h3, .edu-card h3 { font-family: var(--display); font-weight: 400; font-size: 1.25rem; margin: 0; color: var(--ink); }
+
+@media (max-width: 720px) {
+  .win-body { padding: 18px 18px 20px; }
+}

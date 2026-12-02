@@ -1,0 +1,23 @@
+/* Boot screen: typed BIOS log + 'tune in' / 'enter quietly' */
+
+/* ---------- boot ---------- */
+#boot {
+  position: fixed; inset: 0; z-index: 50;
+  background: radial-gradient(ellipse at 50% 120%, #2a2160 0%, #0c0d24 60%);
+  display: grid; place-items: center; padding: 24px;
+  transition: opacity .8s ease, visibility .8s;
+}
+#boot.gone { opacity: 0; visibility: hidden; }
+.boot-inner { width: min(640px, 100%); }
+#boot-log {
+  font-family: var(--pix); font-size: clamp(18px, 2.6vw, 24px); line-height: 1.35;
+  color: #cfd3ff; min-height: 9.5em; margin: 0 0 24px; white-space: pre-wrap;
+}
+#boot-log .ok { color: var(--mint); }
+#boot-log .hl { color: var(--yellow); }
+#boot-log .cur { display: inline-block; width: .55em; height: 1em; background: var(--yellow); vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+.boot-actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; opacity: 0; transform: translateY(10px); transition: .5s; }
+.boot-actions.show { opacity: 1; transform: none; }
+.boot-hint { width: 100%; font-family: var(--pix); font-size: 19px; color: #9aa0d8; margin: 6px 0 0; }
+.cassette-ico { font-size: .9em; }
+@keyframes blink { 50% { opacity: 0; } }

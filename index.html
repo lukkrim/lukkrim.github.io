@@ -12,7 +12,28 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Caveat:wght@600&family=Space+Grotesk:wght@400;500;700&family=VT323&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
+  <!-- styles: base/ (tokens, defaults), components/ (reusable pieces), layout/, sections/ (one per window). Order matters for the cascade. -->
+  <link rel="stylesheet" href="styles/base/tokens.css" />
+  <link rel="stylesheet" href="styles/base/global.css" />
+  <link rel="stylesheet" href="styles/base/buttons.css" />
+  <link rel="stylesheet" href="styles/components/boot.css" />
+  <link rel="stylesheet" href="styles/components/hero.css" />
+  <link rel="stylesheet" href="styles/components/sky.css" />
+  <link rel="stylesheet" href="styles/layout/page.css" />
+  <link rel="stylesheet" href="styles/components/nametag.css" />
+  <link rel="stylesheet" href="styles/components/marquee.css" />
+  <link rel="stylesheet" href="styles/components/window.css" />
+  <link rel="stylesheet" href="styles/components/chips.css" />
+  <link rel="stylesheet" href="styles/sections/about.css" />
+  <link rel="stylesheet" href="styles/sections/research.css" />
+  <link rel="stylesheet" href="styles/sections/experience.css" />
+  <link rel="stylesheet" href="styles/sections/education.css" />
+  <link rel="stylesheet" href="styles/sections/community.css" />
+  <link rel="stylesheet" href="styles/sections/contact.css" />
+  <link rel="stylesheet" href="styles/sections/sidebar.css" />
+  <link rel="stylesheet" href="styles/components/effects.css" />
+  <link rel="stylesheet" href="styles/components/player.css" />
+  <link rel="stylesheet" href="styles/components/bubble.css" />
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
   </script>
@@ -374,6 +395,6 @@
 
   <div id="bubble" class="bubble" role="status"></div>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="scripts/main.js"></script>
 </body>
 </html>

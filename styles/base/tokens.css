@@ -1,0 +1,22 @@
+/* Design tokens: colors, fonts, shared shadow + radius */
+
+:root {
+  --night: #121433;
+  --night-2: #1b1d47;
+  --ink: #0b0b14;
+  --cream: #fbf6ea;
+  --paper: #f4efe1;
+  --yellow: #ffc94a;
+  --pink: #ff9fb2;
+  --rose: #ff7a8a;
+  --mint: #7fe0c3;
+  --lav: #b9aeff;
+  --sky: #9fb4ff;
+  --text: #1a1830;
+  --display: 'Archivo Black', Impact, sans-serif;
+  --body: 'Space Grotesk', system-ui, sans-serif;
+  --pix: 'VT323', ui-monospace, monospace;
+  --hand: 'Caveat', cursive;
+  --shadow: 6px 6px 0 var(--ink);
+  --radius: 14px;
+}

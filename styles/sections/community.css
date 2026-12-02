@@ -1,0 +1,11 @@
+/* community */
+.side-quests { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.sq { background: var(--cream); border: 3px solid var(--ink); border-radius: 12px; padding: 14px 16px; box-shadow: 4px 4px 0 var(--ink); }
+.sq:nth-child(2) { transform: rotate(1deg); }
+.sq:nth-child(3) { transform: rotate(-1deg); }
+.sq h3 { margin-top: 10px; font-size: 1.1rem; }
+.sq p { margin: 6px 0 0; font-size: .92rem; }
+
+@media (max-width: 720px) {
+  .side-quests { grid-template-columns: 1fr; }
+}

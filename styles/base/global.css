@@ -1,0 +1,31 @@
+/* Element defaults, skip link, focus ring */
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--cream);
+  font-family: var(--body);
+  font-size: 17px;
+  line-height: 1.55;
+  overflow-x: hidden;
+}
+body.is-booting { overflow: hidden; }
+img, canvas { display: block; }
+a { color: inherit; }
+button { font: inherit; cursor: pointer; }
+mark { background: var(--yellow); color: var(--ink); padding: 0 .25em; border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+mark.m-mint { background: var(--mint); }
+kbd { font-family: var(--pix); font-size: 1.1em; border: 2px solid currentColor; border-radius: 5px; padding: 0 .35em; }
+.skip { position: absolute; left: -999px; top: 8px; z-index: 100; background: var(--yellow); color: var(--ink); padding: 8px 12px; border: 3px solid var(--ink); }
+.skip:focus { left: 8px; }
+:focus-visible { outline: 3px dashed var(--yellow); outline-offset: 3px; }
+
+@media (max-width: 720px) {
+  body { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}

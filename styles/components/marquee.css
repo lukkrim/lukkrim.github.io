@@ -1,0 +1,15 @@
+/* Scrolling strip of tags under the intro */
+
+.marquee { overflow: hidden; border-block: 3px solid var(--ink); background: var(--lav); transform: rotate(-1deg); margin: 20px -20px 0; box-shadow: 0 6px 0 var(--ink); }
+.marquee-track { display: flex; width: max-content; animation: marquee 38s linear infinite; }
+.marquee span { font-family: var(--display); color: var(--ink); font-size: 22px; padding: 12px 22px; white-space: nowrap; }
+.marquee span::after { content: '✦'; margin-left: 44px; color: var(--cream); -webkit-text-stroke: 2px var(--ink); }
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+@media (max-width: 720px) {
+  .marquee { margin: 20px -16px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track { animation: none; }
+}

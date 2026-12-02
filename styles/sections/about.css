@@ -1,0 +1,5 @@
+/* about: quick facts list */
+
+.facts { padding-left: 0; list-style: none; margin: 0; }
+.facts li { padding-left: 26px; position: relative; margin: 4px 0; }
+.facts li::before { content: '☾'; position: absolute; left: 0; color: #6a5acd; }

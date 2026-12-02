@@ -1,0 +1,10 @@
+/* Speech bubble that pops over objects clicked in the 3D room */
+
+.bubble {
+  position: fixed; z-index: 40; left: 0; top: 0; pointer-events: none;
+  font-family: var(--hand); font-size: 26px; color: var(--ink);
+  background: var(--cream); border: 3px solid var(--ink); border-radius: 16px; padding: 2px 14px;
+  box-shadow: 4px 4px 0 var(--ink); opacity: 0; transform: translate(-50%, -120%) scale(.6);
+  transition: opacity .2s, transform .3s cubic-bezier(.2,1.5,.4,1);
+}
+.bubble.on { opacity: 1; transform: translate(-50%, -140%) scale(1); }

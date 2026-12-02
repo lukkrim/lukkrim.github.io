@@ -1,0 +1,10 @@
+/* contact */
+.contact { text-align: center; padding: 34px 26px 38px; }
+.contact p { max-width: 520px; margin: 14px auto 22px; }
+.contact-btns { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
+
+/* matches the other windows' body padding on phones */
+
+@media (max-width: 720px) {
+  .contact { padding: 18px 18px 20px; }
+}

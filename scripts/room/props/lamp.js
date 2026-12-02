@@ -1,0 +1,46 @@
+// lamp.js — the pink desk lamp. Click it to switch the light on/off.
+import * as THREE from 'three';
+import { ROOM, Y } from '../kit.js';
+
+export function buildLamp({ scene, add, cyl, rod, sphere, toon, glowTex, clickable }, { onBubble }) {
+  const lamp = new THREE.Group();
+  lamp.position.set(-0.85, ROOM.deskY, -1.18);
+  scene.add(lamp);
+  const LAMP = '#ff7a8a';
+  cyl(0.11, 0.13, 0.04, LAMP, [0, 0.02, 0], lamp);
+  rod([0, 0.04, 0], [-0.04, 0.5, 0.03], 0.016, LAMP, lamp);
+  sphere(0.03, '#2d2b4a', [-0.04, 0.5, 0.03], lamp, 0.006);
+  rod([-0.04, 0.5, 0.03], [0.2, 0.62, 0.2], 0.016, LAMP, lamp);
+  const headPos = new THREE.Vector3(0.24, 0.6, 0.24);
+  const lampTarget = new THREE.Vector3(0.55, 0, 0.45);
+  const dir = headPos.clone().sub(lampTarget).normalize();
+  const head = add(new THREE.ConeGeometry(0.11, 0.17, 28, 1, true), toon(LAMP, { side: THREE.DoubleSide }), null, lamp, 0.008);
+  head.position.copy(headPos);
+  head.quaternion.setFromUnitVectors(Y, dir);
+  const bulbMat = new THREE.MeshBasicMaterial({ color: '#fff1c1' });
+  const bulb = sphere(0.045, bulbMat, null, lamp, 0);
+  bulb.position.copy(headPos).addScaledVector(dir, -0.07);
+  const lampSpot = new THREE.SpotLight('#ffc27a', 9, 5, 0.95, 0.65, 1.6);
+  lampSpot.position.copy(bulb.position);
+  lamp.add(lampSpot);
+  lampSpot.target.position.copy(lampTarget).add(new THREE.Vector3(0, 0.05, 0));
+  lamp.add(lampSpot.target);
+  const lampGlow = new THREE.PointLight('#ffb36b', 1.6, 3.5, 2);
+  lampGlow.position.copy(bulb.position);
+  lamp.add(lampGlow);
+  const bulbHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffcf8a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  bulbHalo.scale.set(0.5, 0.5, 1);
+  bulbHalo.position.copy(bulb.position);
+  lamp.add(bulbHalo);
+
+  let lampOn = true;
+  const toggleLamp = () => {
+    lampOn = !lampOn;
+    lampSpot.intensity = lampOn ? 9 : 0;
+    lampGlow.intensity = lampOn ? 1.6 : 0;
+    bulbMat.color.set(lampOn ? '#fff1c1' : '#4a4766');
+    bulbHalo.visible = lampOn;
+    onBubble?.(lampOn ? 'click ✦ light on' : 'click — cozy mode', bulb);
+  };
+  lamp.traverse((o) => o.isMesh && clickable(o, 'toggle lamp', toggleLamp));
+}
