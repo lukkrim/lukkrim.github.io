@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { INK, ROOM } from '../kit.js';
 
-export function buildCorkBoard({ scene, box, sphere, canvasTex, grad }) {
+export function buildCorkBoard({ scene, box, sphere, canvasTex, grad, clickable }) {
   const board = new THREE.Group();
   board.position.set(0.62, 1.62, ROOM.wz + 0.07);
   scene.add(board);
@@ -25,6 +25,9 @@ export function buildCorkBoard({ scene, box, sphere, canvasTex, grad }) {
     sphere(0.012, '#e63946', [x, y + 0.08, 0.03], board, 0.003); // pin
     notes.push({ tex, c, lines });
   });
+  // the board is where projects get pinned up, so clicking it jumps to "Things I made"
+  board.traverse((o) => o.isMesh && clickable(o, 'see what i made ↓', () =>
+    document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' })));
   return {
     redraw() { notes.forEach((n) => n.tex.userData.redraw((ctx, w, h) => drawNote(ctx, w, h, n.c, n.lines))); },
   };

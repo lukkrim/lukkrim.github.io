@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="styles/components/marquee.css" />
   <link rel="stylesheet" href="styles/components/window.css" />
   <link rel="stylesheet" href="styles/components/chips.css" />
+  <link rel="stylesheet" href="styles/sections/projects.css" />
   <link rel="stylesheet" href="styles/sections/about.css" />
   <link rel="stylesheet" href="styles/sections/research.css" />
   <link rel="stylesheet" href="styles/sections/experience.css" />
@@ -99,6 +100,90 @@
         <div class="marquee-track">
           <span>Table Tennis Enjoyer</span><span>Calisthenics</span><span>Frontend Tinkerer</span><span>Tiny-LM Trainer</span><span>China → Brooklyn → San Diego</span><span>Lofi Listener</span><span>Java &amp; Python</span><span>Vue &amp; React</span>
           <span>Table Tennis Enjoyer</span><span>Calisthenics</span><span>Frontend Tinkerer</span><span>Tiny-LM Trainer</span><span>China → Brooklyn → San Diego</span><span>Lofi Listener</span><span>Java &amp; Python</span><span>Vue &amp; React</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- projects: printed screenshots pinned up like the cork board in the room -->
+    <section class="shelf" id="projects" aria-labelledby="projects-title">
+      <h2 class="shelf-title" id="projects-title">Things I made</h2>
+      <p class="shelf-intro">Side projects I build for fun, and data visualizations from my UCSD classes. Every one of them runs in your browser.</p>
+
+      <div class="shelf-group">
+        <h3 class="shelf-label">side projects</h3>
+        <div class="shelf-row own">
+          <article class="proj feature">
+            <a class="print" style="--tilt:-1.8deg" href="https://lukkrim.github.io/lakeside/" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
+              <img src="assets/projects/lakeside.jpg" width="720" height="450" loading="lazy" alt="" />
+              <span class="print-cap">lakeside swing</span>
+            </a>
+            <h3>Lakeside Swing</h3>
+            <p>A lofi chill room: a rope swing over a lake at night, drawn as glowing dots or ASCII on the GPU. Change the season, weather and time of day, add your own photos, and listen to music that's generated live.</p>
+            <div class="chips sm"><span class="chip">WebGL2</span><span class="chip">GLSL shaders</span><span class="chip">Web Audio</span></div>
+            <div class="proj-links">
+              <a href="https://lukkrim.github.io/lakeside/" target="_blank" rel="noopener">Open live demo</a>
+              <a href="https://github.com/lukkrim/lakeside" target="_blank" rel="noopener">View code</a>
+            </div>
+          </article>
+
+          <article class="proj">
+            <a class="print" style="--tilt:1.6deg" href="https://lukkrim.github.io/airmail/" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
+              <img src="assets/projects/airmail.jpg" width="720" height="450" loading="lazy" alt="" />
+              <span class="print-cap">airmail</span>
+              <span class="print-note">still in progress</span>
+            </a>
+            <h3>Airmail</h3>
+            <p>A daily game: fold a letter into a paper plane and fly it to a friend's city on the real wind, one flight a day, over real terrain. It's an early build, so expect a few bugs.</p>
+            <div class="chips sm"><span class="chip">three.js</span><span class="chip">live wind data</span><span class="chip">Blender</span></div>
+            <div class="proj-links">
+              <a href="https://lukkrim.github.io/airmail/" target="_blank" rel="noopener">Try the early build</a>
+              <a href="https://github.com/lukkrim/airmail" target="_blank" rel="noopener">View code</a>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="shelf-group">
+        <h3 class="shelf-label">data visualization, UCSD coursework</h3>
+        <div class="shelf-row class">
+          <article class="proj">
+            <a class="print" style="--tilt:-1.2deg" href="https://lukkrim.github.io/DSC106-FinalProject/" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
+              <img src="assets/projects/genre.jpg" width="720" height="450" loading="lazy" alt="" />
+              <span class="print-cap">what does a genre sound like?</span>
+            </a>
+            <h3>What Does a Genre Sound Like?</h3>
+            <p>An interactive story about ~33,000 songs across six genres and 21 years. Listen to previews, guess the genre, then see what the audio data says. Built with three classmates.</p>
+            <div class="proj-links">
+              <a href="https://lukkrim.github.io/DSC106-FinalProject/" target="_blank" rel="noopener">Open live demo</a>
+              <a href="https://github.com/lukkrim/DSC106-FinalProject" target="_blank" rel="noopener">View code</a>
+            </div>
+          </article>
+
+          <article class="proj">
+            <a class="print" style="--tilt:1.4deg" href="https://lukkrim.github.io/DSC106-Project3/" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
+              <img src="assets/projects/fires.jpg" width="720" height="450" loading="lazy" alt="" />
+              <span class="print-cap">california fires</span>
+            </a>
+            <h3>California's Shifting Fire Footprint</h3>
+            <p>25 years of satellite fire detections across California's fire seasons, 2000 to 2025, on one map. Filter by fire intensity and by day or night.</p>
+            <div class="proj-links">
+              <a href="https://lukkrim.github.io/DSC106-Project3/" target="_blank" rel="noopener">Open live demo</a>
+              <a href="https://github.com/lukkrim/DSC106-Project3" target="_blank" rel="noopener">View code</a>
+            </div>
+          </article>
+
+          <article class="proj">
+            <a class="print" style="--tilt:-0.8deg" href="https://lukkrim.github.io/bikewatching/" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
+              <img src="assets/projects/bikewatching.jpg" width="720" height="450" loading="lazy" alt="" />
+              <span class="print-cap">bikewatching</span>
+            </a>
+            <h3>Bikewatching</h3>
+            <p>Boston's bike-share stations on a map, colored by whether more riders leave or arrive. A slider filters the traffic by time of day.</p>
+            <div class="proj-links">
+              <a href="https://lukkrim.github.io/bikewatching/" target="_blank" rel="noopener">Open live demo</a>
+              <a href="https://github.com/lukkrim/bikewatching" target="_blank" rel="noopener">View code</a>
+            </div>
+          </article>
         </div>
       </div>
     </section>
@@ -285,6 +370,7 @@
               <a class="btn btn-yellow" href="mailto:rensongwan@gmail.com">✉ rensongwan@gmail.com</a>
               <a class="btn btn-mint" href="mailto:r1wan@ucsd.edu">🎓 r1wan@ucsd.edu</a>
               <a class="btn btn-lav" href="https://linkedin.com/in/lukrim" target="_blank" rel="noopener">in / lukrim</a>
+              <a class="btn" href="https://github.com/lukkrim" target="_blank" rel="noopener">github / lukkrim</a>
             </div>
           </div>
         </article>
@@ -320,6 +406,7 @@
           <header class="win-bar"><span>★ links</span><b></b></header>
           <div class="win-body">
             <ul class="links">
+              <li><a href="#projects">☾ things i made</a></li>
               <li><a href="#about">☾ about me</a></li>
               <li><a href="#research">☾ research</a></li>
               <li><a href="#experience">☾ experience</a></li>
@@ -327,6 +414,7 @@
               <li><a href="#community">☾ community</a></li>
               <li><a href="#contact">☾ contact</a></li>
               <li><a href="https://linkedin.com/in/lukrim" target="_blank" rel="noopener">☾ linkedin ↗</a></li>
+              <li><a href="https://github.com/lukkrim" target="_blank" rel="noopener">☾ github ↗</a></li>
               <li><a href="#hero" id="back-room">☾ back to my room</a></li>
             </ul>
           </div>
