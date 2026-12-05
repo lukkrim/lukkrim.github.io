@@ -31,12 +31,13 @@ export function phaseOf(elev) {
 }
 
 // moments a visitor can skip to, in the order they come around
+// (clock = the hour the wall clock shows for that moment)
 const MOMENTS = [
-  { id: 'sunrise', label: 'sunrise ☀', elev: 3, morning: true },
-  { id: 'midday', label: 'midday ☀', elev: 40, morning: false },
-  { id: 'sunset', label: 'golden hour ✦', elev: 3, morning: false },
-  { id: 'dusk', label: 'blue hour', elev: -6, morning: false },
-  { id: 'night', label: 'night ☾', elev: -30, morning: false },
+  { id: 'sunrise', label: 'sunrise ☀', elev: 3, morning: true, clock: 6.75 },
+  { id: 'midday', label: 'midday ☀', elev: 40, morning: false, clock: 12.25 },
+  { id: 'sunset', label: 'golden hour ✦', elev: 3, morning: false, clock: 16.5 },
+  { id: 'dusk', label: 'blue hour', elev: -6, morning: false, clock: 17.25 },
+  { id: 'night', label: 'night ☾', elev: -30, morning: false, clock: 23.5 },
 ];
 
 let preview = null; // index into MOMENTS, or null to follow the real sun
@@ -46,7 +47,7 @@ const listeners = new Set();
 export function skyNow() {
   const m = preview === null ? null : MOMENTS[preview];
   const sun = m || sunAt();
-  return { elev: sun.elev, morning: sun.morning, phase: phaseOf(sun.elev), preview: !!m };
+  return { elev: sun.elev, morning: sun.morning, phase: phaseOf(sun.elev), preview: !!m, clock: m ? m.clock : null };
 }
 
 function emit() {
