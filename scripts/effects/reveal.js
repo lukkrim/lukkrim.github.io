@@ -1,5 +1,5 @@
-// reveal.js — windows slide in as they scroll into view; numbers marked .count tick up
-// and the BabyLM budget bar fills.
+// reveal.js — when a section (.reveal) scrolls into view, the numbers marked .count in it
+// tick up and the BabyLM budget bar fills. The sections themselves don't move.
 import { $$, reduceMotion } from '../lib/dom.js';
 
 function countUp(el) {

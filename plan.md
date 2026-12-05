@@ -41,8 +41,8 @@ Only things that do something or say something about me.
 
 ## 3. Calm the rest of the page so the room stands out
 
-- [ ] Keep the retro window style for one or two signature pieces (research, tonight's moon); set the other sections as clean, roomy text
-- [ ] Remove the slide-in animation on every section
+- [x] ~~Keep the retro window style for one or two signature pieces; set the other sections as plain text~~ Decided against (tried it): every section keeps its retro window box, which keeps the page organized
+- [x] Remove the slide-in animation on every section (number count-ups and the budget bar stay)
 - [ ] Remove the sparkle trail behind the mouse
 - [ ] Say hello once instead of three times (room title, laptop screen, name tag)
 
