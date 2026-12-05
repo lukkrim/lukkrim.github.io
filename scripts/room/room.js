@@ -18,6 +18,7 @@ import { buildClock } from './props/clock.js';
 import { buildCurtains } from './props/curtains.js';
 import { buildRecordPlayer } from './props/record-player.js';
 import { buildFloorPlant } from './props/floor-plant.js';
+import { buildWhiteboard } from './props/whiteboard.js';
 import { lookAt } from './sky-looks.js';
 import { onSky, skipAhead } from '../lib/daylight.js';
 
@@ -54,6 +55,7 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
   const curtains = buildCurtains(kit, { onBubble });
   const turntable = buildRecordPlayer(kit, { onBubble, onToggle: () => onMusic?.() });
   const monstera = buildFloorPlant(kit, { onBubble });
+  const whiteboard = buildWhiteboard(kit);
   const animated = [outside, laptop, mug, plant, cat, shelf, lights, clock, curtains, turntable, monstera];
   const { clickables } = kit;
 
@@ -83,7 +85,7 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
   }
 
   // canvas textures use the web fonts, so draw them again once the fonts have loaded
-  const redrawAll = () => { laptop.redraw(); board.redraw(); poster.redraw(); clock.redraw(); };
+  const redrawAll = () => { laptop.redraw(); board.redraw(); poster.redraw(); clock.redraw(); whiteboard.redraw(); };
   redrawAll();
   Promise.all([
     document.fonts.load('80px "Archivo Black"'),

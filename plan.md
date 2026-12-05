@@ -35,7 +35,7 @@ Only things that do something or say something about me.
 - [x] Curtains on the window, maybe swaying a little (oat linen; click one to swish it)
 - [x] Record player or speaker: click to play/pause the lofi music (turntable on the desk; spins while music plays)
 - [x] Tall leafy plant in the empty right corner (monstera right of the desk; click to water it)
-- [ ] Small whiteboard with a math scribble
+- [x] Small whiteboard with a math scribble (BabyLM idea on the left wall; click to jump to research)
 
 ## 3. Calm the rest of the page so the room stands out
 
