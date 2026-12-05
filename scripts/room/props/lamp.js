@@ -50,6 +50,7 @@ export function buildLamp({ scene, add, cyl, rod, sphere, toon, glowTex, clickab
   };
   lamp.traverse((o) => o.isMesh && clickable(o, 'toggle lamp', toggleLamp));
   return {
-    setLook(l) { if (!byHand && lampOn !== l.elev < 8) setLamp(l.elev < 8); },
+    // on after dark or with the curtains closed, off in daylight (until a visitor flips it)
+    setLook(l) { if (!byHand && lampOn !== l.lampOn) setLamp(l.lampOn); },
   };
 }

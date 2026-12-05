@@ -65,11 +65,20 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
   const sky = { elev: 0, morning: 0 }, skyGoal = { elev: 0, morning: 0 };
   function applySky() {
     const l = lookAt(sky.elev, sky.morning);
+    // closed curtains block most of the window light; the lamp takes over
+    // (they take away more in daylight, when the window is the main light, than at night)
+    const shut = curtains.closed();
+    const daylit = Math.min(1, Math.max(0, (sky.elev + 6) / 20));
+    l.keyI *= 1 - 0.8 * shut;
+    l.ambI *= 1 - (0.25 + 0.3 * daylit) * shut;
+    l.fillI *= 1 - (0.25 + 0.3 * daylit) * shut;
+    l.cornerI *= 1 - 0.4 * shut;
+    l.lampOn = l.elev < 8 || shut > 0.5;
     scene.background.copy(l.bg);
     scene.fog.color.copy(l.bg);
     lit.forEach((p) => p.setLook(l));
   }
-  let first = true;
+  let first = true, lastShut = 0;
   onSky(({ elev, morning }) => {
     skyGoal.elev = elev;
     skyGoal.morning = morning ? 1 : 0;
@@ -123,7 +132,7 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2(9, 9);
   const parallax = new THREE.Vector2();
-  let hovered = null;
+  let hovered = null, hoverText = null;
   canvas.addEventListener('pointermove', (e) => {
     const r = canvas.getBoundingClientRect();
     pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -153,9 +162,15 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
   const endDrag = () => { drag = null; canvas.classList.remove('dragging'); };
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
-  canvas.addEventListener('click', () => {
+  // Find what's under the click itself (a tap on a phone comes with no hover before it, so
+  // the hover target can't be trusted for touch).
+  canvas.addEventListener('click', (e) => {
     if (dragged) { dragged = false; return; } // a drag is not a click
-    if (hovered) hovered.userData.action();
+    const r = canvas.getBoundingClientRect();
+    const at = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(at, camera);
+    const hit = raycaster.intersectObjects(clickables, false)[0];
+    hit?.object.userData.action?.();
   });
 
   // screen position of an object, for placing the speech bubble
@@ -231,16 +246,19 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
     // rain, steam, cat, ping-pong ball, plants, string lights, laptop screen, clock, curtains, record
     animated.forEach((a) => a.update(dt, time));
     stepSky(dt);
+    if (curtains.closed() !== lastShut) { lastShut = curtains.closed(); applySky(); }
 
     // hover
     if (pointer.x < 5 && p < 0.9) {
       raycaster.setFromCamera(pointer, camera);
       const hit = raycaster.intersectObjects(clickables, false)[0];
       const obj = hit ? hit.object : null;
-      if (obj !== hovered) {
+      // also refresh when the same thing's label changes (e.g. "close the curtains" -> "open")
+      if (obj !== hovered || (obj && obj.userData.label !== hoverText)) {
         hovered = obj;
+        hoverText = obj ? obj.userData.label : null;
         canvas.style.cursor = obj ? 'pointer' : '';
-        onHover?.(obj ? obj.userData.label : null);
+        onHover?.(hoverText);
       }
     } else if (hovered) {
       hovered = null;

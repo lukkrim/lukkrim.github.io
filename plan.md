@@ -36,6 +36,8 @@ Only things that do something or say something about me.
 - [x] Record player or speaker: click to play/pause the lofi music (turntable on the desk; spins while music plays)
 - [x] Tall leafy plant in the empty right corner (monstera right of the desk; click to water it)
 - [x] Small whiteboard with a math scribble (BabyLM idea on the left wall; click to jump to research)
+- [x] Click the curtains to close/open them: they slide across the window and the room dims to lamp light (rod moved out so the cat naps behind them)
+- [x] Taps on phones now work for everything in the room (clicks check what's under the finger, not the last hover)
 
 ## 3. Calm the rest of the page so the room stands out
 
