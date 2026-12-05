@@ -21,6 +21,7 @@ export function initBoot({ onEnter }) {
   async function typeBoot() {
     const quick = reduceMotion || sessionStorage.getItem('booted');
     for (const [tag, cls, text] of bootLines) {
+      if (booted) return; // the visitor skipped ahead; the boot screen is going away
       const line = document.createElement('div');
       const t = document.createElement('span');
       t.className = cls;
@@ -31,11 +32,13 @@ export function initBoot({ onEnter }) {
       bootLog.append(line);
       if (quick) { rest.textContent = text; continue; }
       for (let i = 0; i < text.length; i++) {
+        if (booted) return;
         rest.textContent = text.slice(0, i + 1);
         await wait(9 + Math.random() * 14);
       }
       await wait(90);
     }
+    if (booted) return;
     const cur = document.createElement('span');
     cur.className = 'cur';
     bootLog.lastChild.append(' ', cur);
