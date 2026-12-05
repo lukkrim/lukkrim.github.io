@@ -1,6 +1,7 @@
 // lofi.js — a tiny generative lofi radio built on the Web Audio API.
-// Nothing is streamed: chords, drums, bass, vinyl crackle and rain are all
-// synthesized live, so the music never repeats exactly and has no licensing issues.
+// Nothing is streamed: chords, drums, bass and rain are all synthesized live, so the
+// music never repeats exactly and has no licensing issues. (There used to be a vinyl
+// crackle layer too; its constant pops sounded like a buzz on speakers, so it's gone.)
 
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const NOTE_NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -144,18 +145,6 @@ export class LofiRadio {
 
     this.noise = this._noiseBuffer(2);
 
-    // Vinyl crackle (bypasses the tone filter so it stays crispy)
-    const crackle = ctx.createBufferSource();
-    crackle.buffer = this._crackleBuffer(6);
-    crackle.loop = true;
-    const cg = ctx.createGain();
-    cg.gain.value = 0.1;
-    const chp = ctx.createBiquadFilter();
-    chp.type = 'highpass';
-    chp.frequency.value = 900;
-    crackle.connect(chp).connect(cg).connect(this.master);
-    crackle.start();
-
     // Rain ambience
     const rain = ctx.createBufferSource();
     rain.buffer = this._pinkBuffer(4);
@@ -215,22 +204,6 @@ export class LofiRadio {
         if (Math.random() < 0.0004) v += (Math.random() * 2 - 1) * 4;
         d[i] = v * 0.11;
       }
-    }
-    return buf;
-  }
-
-  _crackleBuffer(seconds) {
-    const ctx = this.ctx;
-    const buf = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) {
-      let v = (Math.random() * 2 - 1) * 0.012; // hiss
-      if (Math.random() < 0.00035) {
-        const amp = rand(0.2, 0.9) * (Math.random() < 0.5 ? -1 : 1);
-        const len = Math.floor(rand(8, 60));
-        for (let j = 0; j < len && i + j < d.length; j++) d[i + j] += amp * Math.exp(-j / (len / 4));
-      }
-      d[i] += v;
     }
     return buf;
   }

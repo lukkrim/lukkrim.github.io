@@ -13,6 +13,7 @@ Improvements for lukkrim.github.io. New ideas go at the bottom of the matching s
   - [x] Greeting shows ☀ while the sun is up; the lamp switches itself on after dark
   - [x] Page background shifts slightly with the time of day
   - [x] Push to the live site
+- [x] Fixed the speaker buzz: removed the vinyl crackle layer from the music (also in Lakeside)
 
 ## 1. Room colors: real paint, mood from the light
 
