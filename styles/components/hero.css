@@ -48,6 +48,8 @@
   position: absolute; right: 22px; top: 20px; font-family: var(--hand); font-size: 24px; color: var(--yellow);
   transform: rotate(3deg); transition: opacity .4s;
 }
+/* the room is light while the sun is up, so the yellow hint switches to ink */
+html[data-sky="day"] .click-hint, html[data-sky="golden"] .click-hint { color: var(--ink); }
 .hover-label {
   position: fixed; left: 0; top: 0; z-index: 5;
   font-family: var(--pix); font-size: 20px; padding: 2px 10px;

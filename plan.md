@@ -18,13 +18,13 @@ Improvements for lukkrim.github.io. New ideas go at the bottom of the matching s
 
 The room is painted purple, so it stays purple in daylight and mornings look flat. Give it real colors and let moonlight make the night blue/indigo.
 
-- [ ] Walls: eucalyptus sage `#a7bba3`
-- [ ] Floor: warm oak planks `#9c7656` (darker than the desk)
-- [ ] Rug: dusty coral with cream stripes `#e0897c`
-- [ ] Ceiling and window trim: warm white `#f1e9da`
-- [ ] Keep the pink lamp, orange cat, yellow name tag and sticky notes as accents
-- [ ] Retune the night lighting so night stays a cozy deep indigo, close to today's mood
-- [ ] Compare sunrise, midday, golden hour, blue hour and night side by side before pushing
+- [x] Walls: eucalyptus sage `#a7bba3`
+- [x] Floor: warm oak planks `#9c7656` (darker than the desk)
+- [x] Rug: dusty coral with cream stripes `#e0897c`
+- [x] Ceiling and window trim: warm white `#f1e9da`
+- [x] Keep the pink lamp, orange cat, yellow name tag and sticky notes as accents
+- [x] Retune the night lighting so night stays a cozy deep indigo, close to today's mood
+- [x] Compare sunrise, midday, golden hour, blue hour and night side by side before pushing
 
 ## 2. New things in the room (one at a time)
 

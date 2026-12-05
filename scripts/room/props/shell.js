@@ -1,10 +1,12 @@
 // shell.js — lights, floor, ceiling, walls, and the window frame.
-// setLook() moves the lights and the wall paint between night and day (see sky-looks.js).
+// setLook() moves the lights and the paint between night and day (see sky-looks.js).
+// Day colors are the room's real paint (sage walls, oak floor, warm white ceiling); night
+// colors are how that paint reads under moonlight.
 // Clicking the window glass skips ahead in time.
 import * as THREE from 'three';
 import { ROOM } from '../kit.js';
 
-export function buildShell({ scene, box, grad, clickable }, { onWindow } = {}) {
+export function buildShell({ scene, box, grad, canvasTex, clickable }, { onWindow } = {}) {
   // ---------- lights ----------
   const ambient = new THREE.AmbientLight('#6a6fb8', 1.1);
   scene.add(ambient);
@@ -18,16 +20,35 @@ export function buildShell({ scene, box, grad, clickable }, { onWindow } = {}) {
   // ---------- room shell ----------
   // The shell has its own materials (not the shared toon cache) so its paint can change
   // with the time of day: [night color, day color].
-  const paint = (night, day) => {
-    const m = new THREE.MeshToonMaterial({ color: night, gradientMap: grad });
+  const paint = (night, day, map) => {
+    const m = new THREE.MeshToonMaterial({ color: night, gradientMap: grad, map });
     m.userData.night = new THREE.Color(night);
     m.userData.day = new THREE.Color(day);
     return m;
   };
-  const WALL = paint('#3a3468', '#7d70c4');
-  const SIDE = paint('#332e5e', '#7266b8');
-  const FLOOR = paint('#27234a', '#4f4590');
-  const CEIL = paint('#211e42', '#463f86');
+  // oak planks: near-white texture (the material color tints it), seams and staggered board ends
+  const planks = canvasTex(256, 256, (ctx, w, h) => {
+    const n = 4, pw = w / n;
+    for (let i = 0; i < n; i++) {
+      const tone = 236 + ((i * 37) % 19);
+      ctx.fillStyle = `rgb(${tone},${tone - 4},${tone - 10})`;
+      ctx.fillRect(i * pw, 0, pw, h);
+      // a little grain
+      ctx.fillStyle = 'rgba(120,90,60,0.07)';
+      for (let g = 0; g < 5; g++) ctx.fillRect(i * pw + 6 + g * 11, 0, 2, h);
+      // board end, at a different height on each plank
+      ctx.fillStyle = 'rgba(70,50,35,0.55)';
+      ctx.fillRect(i * pw, ((i * 97) % h), pw, 2);
+    }
+    ctx.fillStyle = 'rgba(70,50,35,0.6)';
+    for (let i = 0; i <= n; i++) ctx.fillRect(i * pw - 1, 0, 2, h);
+  });
+  planks.wrapS = planks.wrapT = THREE.RepeatWrapping;
+  planks.repeat.set(10, 3);
+  const WALL = paint('#353a66', '#a7bba3');
+  const SIDE = paint('#2f335d', '#9db19a');
+  const FLOOR = paint('#3a2d3e', '#9c7656', planks);
+  const CEIL = paint('#22223f', '#f1e9da');
   const painted = [WALL, SIDE, FLOOR, CEIL];
   const { wz } = ROOM;
   box(8, 0.1, 8, FLOOR, [0, -0.05, 0.4], scene, 0);
@@ -40,10 +61,10 @@ export function buildShell({ scene, box, grad, clickable }, { onWindow } = {}) {
   box(0.12, 4.2, 8, SIDE, [-3.6, 2.1, 2.4], scene, 0);
   box(0.12, 4.2, 8, SIDE, [3.6, 2.1, 2.4], scene, 0);
   // baseboard
-  box(7.2, 0.12, 0.04, '#e9dcc0', [0, 0.06, wz + 0.08], scene, 0.006);
+  box(7.2, 0.12, 0.04, '#f1e9da', [0, 0.06, wz + 0.08], scene, 0.006);
 
   // ---------- window frame + sill ----------
-  const FRAME = '#efe3c6';
+  const FRAME = '#f1e9da';
   // The frame sits *inside* the wall opening (x -1.55..-0.15, y 1.25..2.45) and every
   // face is offset from the wall's faces, so no two surfaces share a plane (no z-fighting).
   const SILL_TOP = 1.268;

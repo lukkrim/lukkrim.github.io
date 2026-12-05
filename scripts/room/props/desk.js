@@ -15,10 +15,12 @@ export function buildDesk({ scene, add, box, cyl, sphere }) {
   sphere(0.018, '#efe3c6', [0.9, 0.55, -0.49], scene, 0.004);
   sphere(0.018, '#efe3c6', [0.9, 0.25, -0.49], scene, 0.004);
 
-  // ---------- rug ----------
-  const rug = add(new THREE.CylinderGeometry(1.3, 1.3, 0.015, 40), '#7d6fd6', [0.2, 0.01, 0.2], scene, 0.01);
-  rug.scale.set(1.4, 1, 0.8);
-  add(new THREE.CylinderGeometry(1.0, 1.0, 0.017, 40), '#a99cff', [0.2, 0.012, 0.2], scene, 0).scale.set(1.4, 1, 0.8);
+  // ---------- rug: dusty coral, braided with cream rings ----------
+  const rings = [[1.3, '#e0897c'], [1.16, '#f1e2cc'], [1.06, '#e0897c'], [0.62, '#f1e2cc'], [0.52, '#d9776b']];
+  rings.forEach(([r, c], i) => {
+    const ring = add(new THREE.CylinderGeometry(r, r, 0.015 + i * 0.002, 48), c, [0.2, 0.01 + i * 0.001, 0.2], scene, i === 0 ? 0.01 : 0);
+    ring.scale.set(1.4, 1, 0.8);
+  });
 
   return { deskY };
 }
