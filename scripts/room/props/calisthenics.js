@@ -45,7 +45,7 @@ export function buildParallettes({ scene, add, box, clickable }, { onBubble }) {
   parallettes.rotation.y = 0.35;
   parallettes.scale.setScalar(1.35);
   scene.add(parallettes);
-  // soft moonlight spill so the calisthenics corner doesn't vanish into the dark
+  // soft moonlight spill so the calisthenics corner doesn't vanish into the dark (dimmer by day)
   const cornerLight = new THREE.PointLight('#a9b8ff', 2.2, 3.2, 1.6);
   cornerLight.position.set(-2.7, 1.5, -0.4);
   scene.add(cornerLight);
@@ -74,4 +74,7 @@ export function buildParallettes({ scene, add, box, clickable }, { onBubble }) {
     });
   });
   parallettes.traverse((o) => o.isMesh && clickable(o, 'L-sit?', () => onBubble?.(pick(['L-sit: 10s… 11s… ✦', 'doing a handstand 🤸', 'planche...']), parallettes)));
+  return {
+    setLook(l) { cornerLight.color.copy(l.corner); cornerLight.intensity = l.cornerI; },
+  };
 }

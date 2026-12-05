@@ -1,6 +1,7 @@
 // room.js — the cozy cel-shaded room in the hero. Scroll drives the camera from a wide
 // shot of the room, past the window and the sleeping cat, and finally into the laptop
 // screen, which hands off to the page content. The objects themselves live in ./props/.
+// The light follows the real sun over San Diego (../lib/daylight.js + ./sky-looks.js).
 import * as THREE from 'three';
 import { createKit, Y } from './kit.js';
 import { buildShell } from './props/shell.js';
@@ -13,6 +14,8 @@ import { buildCat } from './props/cat.js';
 import { buildShelf } from './props/shelf.js';
 import { buildPullUpBar, buildParallettes } from './props/calisthenics.js';
 import { buildCorkBoard, buildPoster, buildStringLights } from './props/wall-decor.js';
+import { lookAt } from './sky-looks.js';
+import { onSky, skipAhead } from '../lib/daylight.js';
 
 export function createRoom({ canvas, onHover, onBubble, onPan }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -27,23 +30,49 @@ export function createRoom({ canvas, onHover, onBubble, onPan }) {
 
   // ---------- build the room ----------
   const kit = createKit(scene);
-  const { sillTop } = buildShell(kit);
+  const shell = buildShell(kit, { onWindow: (glass) => onBubble?.(skipAhead(), glass) });
+  const { sillTop } = shell;
   const outside = buildOutside(kit);
   buildDesk(kit);
   const laptop = buildLaptop(kit);
-  buildLamp(kit, { onBubble });
+  const lamp = buildLamp(kit, { onBubble });
   const mug = buildMug(kit, { onBubble });
   buildBooks(kit);
   const plant = buildPlant(kit);
   const cat = buildCat(kit, { onBubble, sillTop });
   const shelf = buildShelf(kit, { onBubble });
   const { pullBar } = buildPullUpBar(kit, { onBubble });
-  buildParallettes(kit, { onBubble });
+  const corner = buildParallettes(kit, { onBubble });
   const board = buildCorkBoard(kit);
   const poster = buildPoster(kit);
   const lights = buildStringLights(kit);
   const animated = [outside, laptop, mug, plant, cat, shelf, lights];
   const { clickables } = kit;
+
+  // ---------- time of day ----------
+  // `sky` eases toward `skyGoal`, so skipping ahead plays like a short time-lapse.
+  const lit = [shell, outside, lamp, laptop, corner, lights];
+  const sky = { elev: 0, morning: 0 }, skyGoal = { elev: 0, morning: 0 };
+  function applySky() {
+    const l = lookAt(sky.elev, sky.morning);
+    scene.background.copy(l.bg);
+    scene.fog.color.copy(l.bg);
+    lit.forEach((p) => p.setLook(l));
+  }
+  let first = true;
+  onSky(({ elev, morning }) => {
+    skyGoal.elev = elev;
+    skyGoal.morning = morning ? 1 : 0;
+    if (first) { Object.assign(sky, skyGoal); applySky(); first = false; }
+  });
+  function stepSky(dt) {
+    const de = skyGoal.elev - sky.elev, dm = skyGoal.morning - sky.morning;
+    if (Math.abs(de) < 0.02 && Math.abs(dm) < 0.002) return;
+    const k = Math.min(1, dt * 2.2);
+    sky.elev += de * k;
+    sky.morning += dm * k;
+    applySky();
+  }
 
   // canvas textures use the web fonts, so draw them again once the fonts have loaded
   const redrawAll = () => { laptop.redraw(); board.redraw(); poster.redraw(); };
@@ -191,6 +220,7 @@ export function createRoom({ canvas, onHover, onBubble, onPan }) {
 
     // rain, steam, cat, ping-pong ball, plant, string lights, laptop screen
     animated.forEach((a) => a.update(dt, time));
+    stepSky(dt);
 
     // hover
     if (pointer.x < 5 && p < 0.9) {

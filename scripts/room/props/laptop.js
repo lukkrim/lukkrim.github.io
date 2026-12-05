@@ -34,6 +34,7 @@ export function buildLaptop({ scene, box, canvasTex, clickable }) {
   let screenTick = 0;
   return {
     screen,
+    setLook(l) { screenLight.intensity = l.screenI; },
     redraw() { screenTex.userData.redraw((c, w, h) => drawScreen(c, w, h, 0)); },
     update(dt, time) {
       // twinkle + blinking cursor, twice a second is plenty

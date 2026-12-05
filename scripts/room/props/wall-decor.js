@@ -59,10 +59,12 @@ export function buildStringLights({ scene }) {
   }
   const wireCurve = new THREE.CatmullRomCurve3(fairy.map((f) => f.position.clone().add(new THREE.Vector3(0, 0.035, 0))));
   scene.add(new THREE.Mesh(new THREE.TubeGeometry(wireCurve, 120, 0.004, 4), new THREE.MeshBasicMaterial({ color: '#1e1c3a' })));
+  let level = 1; // the lights look dimmer in daylight
   return {
+    setLook(l) { level = l.fairy; },
     update(dt, time) {
       fairy.forEach((f) => {
-        const k = 0.65 + 0.35 * Math.sin(time * 1.4 + f.userData.phase);
+        const k = (0.65 + 0.35 * Math.sin(time * 1.4 + f.userData.phase)) * level;
         f.material.color.copy(f.userData.base).multiplyScalar(k);
       });
     },

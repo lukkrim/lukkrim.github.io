@@ -8,11 +8,13 @@ import { initSidebar } from './sidebar/sidebar.js';
 import { initResearch } from './sections/research.js';
 import { initReveal } from './effects/reveal.js';
 import { initSparkles } from './effects/sparkles.js';
+import { initDaylight } from './lib/daylight.js';
 
 // always start at the top so the camera intro plays from the beginning
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 window.scrollTo(0, 0);
 
+initDaylight(); // before the room loads, so it starts on the right time of day
 const radio = new LofiRadio();
 
 initBoot({ onEnter: (withMusic) => { if (withMusic) radio.play(); } });

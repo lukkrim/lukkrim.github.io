@@ -1,0 +1,63 @@
+# Site plan
+
+Improvements for lukkrim.github.io. New ideas go at the bottom of the matching section (or under "Ideas" if they don't fit yet). Check them off when they're live.
+
+## Done
+
+- [x] Projects section ("Things I made"): pinned screenshots of Lakeside, Airmail (marked in progress) and three data-viz class projects, with live demo and code links
+- [x] GitHub links in Contact and the sidebar
+- [x] Clicking the cork board in the room jumps to the projects section
+- [x] Day-to-night room: follows the real sun over San Diego (sunrise, midday, golden hour, blue hour, night)
+  - [x] Clicking the window skips ahead in time, and loops back to the real time
+  - [x] `?time=sunrise|midday|sunset|dusk|night` in the URL to preview each look
+  - [x] Greeting shows ☀ while the sun is up; the lamp switches itself on after dark
+  - [x] Page background shifts slightly with the time of day
+  - [x] Push to the live site
+
+## 1. Room colors: real paint, mood from the light
+
+The room is painted purple, so it stays purple in daylight and mornings look flat. Give it real colors and let moonlight make the night blue/indigo.
+
+- [ ] Walls: eucalyptus sage `#a7bba3`
+- [ ] Floor: warm oak planks `#9c7656` (darker than the desk)
+- [ ] Rug: dusty coral with cream stripes `#e0897c`
+- [ ] Ceiling and window trim: warm white `#f1e9da`
+- [ ] Keep the pink lamp, orange cat, yellow name tag and sticky notes as accents
+- [ ] Retune the night lighting so night stays a cozy deep indigo, close to today's mood
+- [ ] Compare sunrise, midday, golden hour, blue hour and night side by side before pushing
+
+## 2. New things in the room (one at a time)
+
+Only things that do something or say something about me.
+
+- [ ] Wall clock showing the real San Diego time
+- [ ] Curtains on the window, maybe swaying a little
+- [ ] Record player or speaker: click to play/pause the lofi music
+- [ ] Tall leafy plant in the empty right corner
+- [ ] Small whiteboard with a math scribble
+
+## 3. Calm the rest of the page so the room stands out
+
+- [ ] Keep the retro window style for one or two signature pieces (research, tonight's moon); set the other sections as clean, roomy text
+- [ ] Remove the slide-in animation on every section
+- [ ] Remove the sparkle trail behind the mouse
+- [ ] Say hello once instead of three times (room title, laptop screen, name tag)
+
+## 4. Shorter and easier to get through
+
+The page is about 8,600px tall on desktop and 12,700px on a phone.
+
+- [ ] Make experience bullets expandable
+- [ ] Shrink the course grid to one line
+- [ ] Shrink the music player to a small pill until someone presses play (it covers text on laptop screens)
+- [ ] Let returning visitors skip the boot screen (it only remembers within one browser session now)
+
+## Needs something from me
+
+- [ ] Résumé PDF, for a download link in Contact (no phone number on it)
+- [ ] Links or screenshots for NoCrastination and SkillTree, for the projects section
+- [ ] Airmail: list the bugs I've hit, then do a bug-fix and phone-speed pass in the airmail folder
+
+## Ideas
+
+- 

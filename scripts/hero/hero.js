@@ -4,6 +4,7 @@
 import { $, $$, reduceMotion, finePointer, clamp01 } from '../lib/dom.js';
 import { isBooted } from '../intro/boot.js';
 import { showBubble } from '../ui/bubble.js';
+import { onSky } from '../lib/daylight.js';
 
 const hero = $('#hero');
 
@@ -24,6 +25,16 @@ export function initHero({ radio }) {
   const hoverLabel = $('#hover-label');
   const swipeHint = $('#swipe-hint');
   swipeHint.textContent = finePointer ? '← drag to look around →' : '← swipe to look around →';
+
+  // "hi, i'm samson ☾" gets a sun while the sun is up in San Diego
+  const greetIcon = $('.w1 em');
+  // (︎ asks for the plain text sun, not the emoji; it is drawn a little smaller because
+  // it is wider than ☾ and would otherwise wrap onto its own line on phones)
+  onSky(({ phase }) => {
+    const sunUp = phase === 'day' || phase === 'golden';
+    greetIcon.textContent = sunUp ? '☀︎' : '☾';
+    greetIcon.style.fontSize = sunUp ? '.78em' : '';
+  });
 
   // arrow keys look around too
   window.addEventListener('keydown', (e) => {

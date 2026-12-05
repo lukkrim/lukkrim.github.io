@@ -1,4 +1,5 @@
-// lamp.js — the pink desk lamp. Click it to switch the light on/off.
+// lamp.js — the pink desk lamp. Click it to switch the light on/off. It switches itself on
+// when the room gets dark and off in full daylight, until a visitor flips it by hand.
 import * as THREE from 'three';
 import { ROOM, Y } from '../kit.js';
 
@@ -34,13 +35,21 @@ export function buildLamp({ scene, add, cyl, rod, sphere, toon, glowTex, clickab
   lamp.add(bulbHalo);
 
   let lampOn = true;
+  let byHand = false;
+  const setLamp = (on) => {
+    lampOn = on;
+    lampSpot.intensity = on ? 9 : 0;
+    lampGlow.intensity = on ? 1.6 : 0;
+    bulbMat.color.set(on ? '#fff1c1' : '#4a4766');
+    bulbHalo.visible = on;
+  };
   const toggleLamp = () => {
-    lampOn = !lampOn;
-    lampSpot.intensity = lampOn ? 9 : 0;
-    lampGlow.intensity = lampOn ? 1.6 : 0;
-    bulbMat.color.set(lampOn ? '#fff1c1' : '#4a4766');
-    bulbHalo.visible = lampOn;
+    byHand = true;
+    setLamp(!lampOn);
     onBubble?.(lampOn ? 'click ✦ light on' : 'click — cozy mode', bulb);
   };
   lamp.traverse((o) => o.isMesh && clickable(o, 'toggle lamp', toggleLamp));
+  return {
+    setLook(l) { if (!byHand && lampOn !== l.elev < 8) setLamp(l.elev < 8); },
+  };
 }

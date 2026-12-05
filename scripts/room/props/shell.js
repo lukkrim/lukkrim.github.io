@@ -1,29 +1,44 @@
 // shell.js — lights, floor, ceiling, walls, and the window frame.
+// setLook() moves the lights and the wall paint between night and day (see sky-looks.js).
+// Clicking the window glass skips ahead in time.
 import * as THREE from 'three';
 import { ROOM } from '../kit.js';
 
-export function buildShell({ scene, box }) {
+export function buildShell({ scene, box, grad, clickable }, { onWindow } = {}) {
   // ---------- lights ----------
-  scene.add(new THREE.AmbientLight('#6a6fb8', 1.1));
-  const moonLight = new THREE.DirectionalLight('#a9b8ff', 1.6);
-  moonLight.position.set(-2.5, 4, -5);
-  scene.add(moonLight);
+  const ambient = new THREE.AmbientLight('#6a6fb8', 1.1);
+  scene.add(ambient);
+  const keyLight = new THREE.DirectionalLight('#a9b8ff', 1.6); // moonlight at night, sunlight by day
+  keyLight.position.set(-2.5, 4, -5);
+  scene.add(keyLight);
   const fill = new THREE.DirectionalLight('#ffb3c7', 0.35);
   fill.position.set(4, 3, 4);
   scene.add(fill);
 
   // ---------- room shell ----------
-  const WALL = '#3a3468';
+  // The shell has its own materials (not the shared toon cache) so its paint can change
+  // with the time of day: [night color, day color].
+  const paint = (night, day) => {
+    const m = new THREE.MeshToonMaterial({ color: night, gradientMap: grad });
+    m.userData.night = new THREE.Color(night);
+    m.userData.day = new THREE.Color(day);
+    return m;
+  };
+  const WALL = paint('#3a3468', '#7d70c4');
+  const SIDE = paint('#332e5e', '#7266b8');
+  const FLOOR = paint('#27234a', '#4f4590');
+  const CEIL = paint('#211e42', '#463f86');
+  const painted = [WALL, SIDE, FLOOR, CEIL];
   const { wz } = ROOM;
-  box(8, 0.1, 8, '#27234a', [0, -0.05, 0.4], scene, 0);
-  box(8, 0.1, 8, '#211e42', [0, 4.25, 0.4], scene, 0); // ceiling (keeps the rain outside)
+  box(8, 0.1, 8, FLOOR, [0, -0.05, 0.4], scene, 0);
+  box(8, 0.1, 8, CEIL, [0, 4.25, 0.4], scene, 0); // ceiling (keeps the rain outside)
   // back wall with a window hole: x [-1.55, -0.15], y [1.25, 2.45]
   box(2.45, 4.2, 0.12, WALL, [-2.775, 2.1, wz], scene, 0);
   box(4.15, 4.2, 0.12, WALL, [1.925, 2.1, wz], scene, 0);
   box(1.4, 1.25, 0.12, WALL, [-0.85, 0.625, wz], scene, 0);
   box(1.4, 1.75, 0.12, WALL, [-0.85, 3.325, wz], scene, 0);
-  box(0.12, 4.2, 8, '#332e5e', [-3.6, 2.1, 2.4], scene, 0);
-  box(0.12, 4.2, 8, '#332e5e', [3.6, 2.1, 2.4], scene, 0);
+  box(0.12, 4.2, 8, SIDE, [-3.6, 2.1, 2.4], scene, 0);
+  box(0.12, 4.2, 8, SIDE, [3.6, 2.1, 2.4], scene, 0);
   // baseboard
   box(7.2, 0.12, 0.04, '#e9dcc0', [0, 0.06, wz + 0.08], scene, 0.006);
 
@@ -47,6 +62,15 @@ export function buildShell({ scene, box }) {
   );
   glass.position.set(-0.85, SILL_TOP + innerH / 2, wz - 0.022);
   scene.add(glass);
+  if (onWindow) clickable(glass, 'look outside', () => onWindow(glass));
 
-  return { sillTop: SILL_TOP };
+  return {
+    sillTop: SILL_TOP,
+    setLook(l) {
+      ambient.color.copy(l.amb); ambient.intensity = l.ambI;
+      keyLight.color.copy(l.key); keyLight.intensity = l.keyI;
+      fill.color.copy(l.fill); fill.intensity = l.fillI;
+      painted.forEach((m) => m.color.lerpColors(m.userData.night, m.userData.day, l.wall));
+    },
+  };
 }
