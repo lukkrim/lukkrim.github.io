@@ -16,10 +16,11 @@ import { buildPullUpBar, buildParallettes } from './props/calisthenics.js';
 import { buildCorkBoard, buildPoster, buildStringLights } from './props/wall-decor.js';
 import { buildClock } from './props/clock.js';
 import { buildCurtains } from './props/curtains.js';
+import { buildRecordPlayer } from './props/record-player.js';
 import { lookAt } from './sky-looks.js';
 import { onSky, skipAhead } from '../lib/daylight.js';
 
-export function createRoom({ canvas, onHover, onBubble, onPan }) {
+export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.NoToneMapping;
@@ -50,7 +51,8 @@ export function createRoom({ canvas, onHover, onBubble, onPan }) {
   const lights = buildStringLights(kit);
   const clock = buildClock(kit, { onBubble });
   const curtains = buildCurtains(kit, { onBubble });
-  const animated = [outside, laptop, mug, plant, cat, shelf, lights, clock, curtains];
+  const turntable = buildRecordPlayer(kit, { onBubble, onToggle: () => onMusic?.() });
+  const animated = [outside, laptop, mug, plant, cat, shelf, lights, clock, curtains, turntable];
   const { clickables } = kit;
 
   // ---------- time of day ----------
@@ -222,7 +224,7 @@ export function createRoom({ canvas, onHover, onBubble, onPan }) {
     }
     camera.lookAt(tmp);
 
-    // rain, steam, cat, ping-pong ball, plant, string lights, laptop screen, clock, curtains
+    // rain, steam, cat, ping-pong ball, plant, string lights, laptop screen, clock, curtains, record
     animated.forEach((a) => a.update(dt, time));
     stepSky(dt);
 
@@ -255,6 +257,7 @@ export function createRoom({ canvas, onHover, onBubble, onPan }) {
       if (v) { last = performance.now(); requestAnimationFrame(frame); }
     },
     setRain(v) { outside.setRain(v); },
+    setMusic(on) { turntable.setPlaying(on); },
     nudge(d) { panTarget = Math.max(-1, Math.min(1, panTarget + d)); onPan?.(); },
     project,
   };

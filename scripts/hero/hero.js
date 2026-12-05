@@ -66,12 +66,14 @@ export function initHero({ radio }) {
             hoverLabel.style.transform = `translate(${mouse.x + 16}px, ${mouse.y + 16}px)`;
           },
           onPan() { swipeHint.classList.add('done'); },
+          onMusic() { radio.toggle(); }, // the record player on the desk
           onBubble(text, obj) {
             const p = room.project(obj);
             showBubble(text, p.x, p.y);
           },
         });
         room.setRain(radio.rainOn);
+        room.setMusic(radio.playing);
         onScroll();
       })
       .catch((err) => {
@@ -83,6 +85,8 @@ export function initHero({ radio }) {
   }
   // the player's rain button also turns the rain outside the window on/off
   radio.on('rain', (on) => room?.setRain(on));
+  // ...and the record on the desk spins whenever the music is playing
+  radio.on('state', (on) => room?.setMusic(on));
 
   function onScroll() {
     const p = heroProgress();
