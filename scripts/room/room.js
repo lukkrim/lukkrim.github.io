@@ -17,6 +17,7 @@ import { buildCorkBoard, buildPoster, buildStringLights } from './props/wall-dec
 import { buildClock } from './props/clock.js';
 import { buildCurtains } from './props/curtains.js';
 import { buildRecordPlayer } from './props/record-player.js';
+import { buildFloorPlant } from './props/floor-plant.js';
 import { lookAt } from './sky-looks.js';
 import { onSky, skipAhead } from '../lib/daylight.js';
 
@@ -52,7 +53,8 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
   const clock = buildClock(kit, { onBubble });
   const curtains = buildCurtains(kit, { onBubble });
   const turntable = buildRecordPlayer(kit, { onBubble, onToggle: () => onMusic?.() });
-  const animated = [outside, laptop, mug, plant, cat, shelf, lights, clock, curtains, turntable];
+  const monstera = buildFloorPlant(kit, { onBubble });
+  const animated = [outside, laptop, mug, plant, cat, shelf, lights, clock, curtains, turntable, monstera];
   const { clickables } = kit;
 
   // ---------- time of day ----------
@@ -224,7 +226,7 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
     }
     camera.lookAt(tmp);
 
-    // rain, steam, cat, ping-pong ball, plant, string lights, laptop screen, clock, curtains, record
+    // rain, steam, cat, ping-pong ball, plants, string lights, laptop screen, clock, curtains, record
     animated.forEach((a) => a.update(dt, time));
     stepSky(dt);
 
