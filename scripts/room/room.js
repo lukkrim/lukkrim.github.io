@@ -15,6 +15,7 @@ import { buildShelf } from './props/shelf.js';
 import { buildPullUpBar, buildParallettes } from './props/calisthenics.js';
 import { buildCorkBoard, buildPoster, buildStringLights } from './props/wall-decor.js';
 import { buildClock } from './props/clock.js';
+import { buildCurtains } from './props/curtains.js';
 import { lookAt } from './sky-looks.js';
 import { onSky, skipAhead } from '../lib/daylight.js';
 
@@ -48,7 +49,8 @@ export function createRoom({ canvas, onHover, onBubble, onPan }) {
   const poster = buildPoster(kit);
   const lights = buildStringLights(kit);
   const clock = buildClock(kit, { onBubble });
-  const animated = [outside, laptop, mug, plant, cat, shelf, lights, clock];
+  const curtains = buildCurtains(kit, { onBubble });
+  const animated = [outside, laptop, mug, plant, cat, shelf, lights, clock, curtains];
   const { clickables } = kit;
 
   // ---------- time of day ----------
@@ -220,7 +222,7 @@ export function createRoom({ canvas, onHover, onBubble, onPan }) {
     }
     camera.lookAt(tmp);
 
-    // rain, steam, cat, ping-pong ball, plant, string lights, laptop screen, clock
+    // rain, steam, cat, ping-pong ball, plant, string lights, laptop screen, clock, curtains
     animated.forEach((a) => a.update(dt, time));
     stepSky(dt);
 

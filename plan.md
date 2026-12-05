@@ -32,7 +32,7 @@ The room is painted purple, so it stays purple in daylight and mornings look fla
 Only things that do something or say something about me.
 
 - [x] Wall clock showing the real San Diego time (spins forward when you skip ahead; click it for the time)
-- [ ] Curtains on the window, maybe swaying a little
+- [x] Curtains on the window, maybe swaying a little (oat linen; click one to swish it)
 - [ ] Record player or speaker: click to play/pause the lofi music
 - [ ] Tall leafy plant in the empty right corner
 - [ ] Small whiteboard with a math scribble
