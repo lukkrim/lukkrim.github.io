@@ -365,7 +365,7 @@ const waterShader = {
         slope += radial * prof * 0.16 * rg.y;
       }
       vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
-      vec2 ripple = n.xz * 0.16;
+      vec2 ripple = n.xz * 0.08; // gentle: strong shifts tore thin edges (steps) into jagged bands
       // rain only falls through the skylight, so ripples stay under it
       float rings = 0.0;
       if (uRain > 0.001) {
@@ -375,7 +375,18 @@ const waterShader = {
       }
       vec4 uv = vUv;
       uv.xy += ripple * uv.w;
-      vec4 base = texture2DProj(tDiffuse, uv);
+      // Like real water seen at a low angle, the reflection is smeared
+      // vertically (toward the viewer) and softened a little. A sharp copy of
+      // the half-size mirror turned distant edges (pillars, concrete seams)
+      // into thin horizontal bands that shimmered as the waves moved.
+      float sx = 0.0012 * uv.w, sy = 0.0042 * uv.w;
+      vec4 base = 0.28 * texture2DProj(tDiffuse, uv)
+        + 0.18 * texture2DProj(tDiffuse, uv + vec4(0.0, sy, 0.0, 0.0))
+        + 0.18 * texture2DProj(tDiffuse, uv - vec4(0.0, sy, 0.0, 0.0))
+        + 0.1 * texture2DProj(tDiffuse, uv + vec4(sx, 2.2 * sy, 0.0, 0.0))
+        + 0.1 * texture2DProj(tDiffuse, uv - vec4(sx, 2.2 * sy, 0.0, 0.0))
+        + 0.08 * texture2DProj(tDiffuse, uv + vec4(-sx, 3.4 * sy, 0.0, 0.0))
+        + 0.08 * texture2DProj(tDiffuse, uv - vec4(-sx, 3.4 * sy, 0.0, 0.0));
       // more mirror-like the flatter you look across it
       vec3 V = normalize(cameraPosition - vW);
       float fres = 0.5 + 0.45 * pow(1.0 - max(dot(n, V), 0.0), 3.0);
