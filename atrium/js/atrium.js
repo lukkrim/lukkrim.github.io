@@ -819,7 +819,9 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     for (let j = 0; j < pl.leaves; j++) {
       const age = lr(); // 0: young and upright, 1: old and spreading
       const yaw = pl.yaw + j * 2.39996 + (lr() - 0.5) * 0.5;
-      const tilt = pl.high ? 0.5 + age * 1.6 : 0.15 + age * 1.05;
+      // ledge plants sit on the mezzanine slab: they spread out flat but never
+      // droop below level, or their leaves poke through the ceiling under it
+      const tilt = pl.high ? 0.5 + age * 0.85 : 0.15 + age * 1.05;
       const len = pl.h * (1 - age * 0.45) * (0.75 + lr() * 0.25);
       // stalk
       toward(tilt, yaw, dir);
@@ -829,7 +831,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
       stalks.setMatrixAt(k, m);
       tip.copy(base).addScaledVector(dir, len);
       // leaf: carries on past the stalk, drooping a little more, face up
-      toward(Math.min(2.6, tilt + 0.35 + lr() * 0.4), yaw, Y);
+      toward(Math.min(pl.high ? 1.42 : 2.6, tilt + 0.35 + lr() * 0.4), yaw, Y);
       Z.copy(UP).addScaledVector(Y, -UP.dot(Y));
       if (Z.lengthSq() < 1e-4) Z.set(Math.cos(yaw), 0, Math.sin(yaw));
       Z.normalize().applyAxisAngle(Y, (lr() - 0.5) * 0.7);
@@ -876,7 +878,8 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
       tq.setFromEuler(te);
       tm.compose(tp.set(x, y, z), tq, ts.setScalar(s));
       treeLeaves.setMatrixAt(i, tm);
-      tc.setHSL(0.24 + tr() * 0.07, 0.34 + tr() * 0.2, 0.13 + tr() * 0.1);
+      // a big crown is mostly in its own shade: darker than the potted plants
+      tc.setHSL(0.24 + tr() * 0.07, 0.3 + tr() * 0.18, 0.07 + tr() * 0.07);
       treeLeaves.setColorAt(i, tc);
       attr[i * 2] = y - 0.35; // sway from just below the leaf: a flutter, not a lean
       attr[i * 2 + 1] = tr() * 6.28;

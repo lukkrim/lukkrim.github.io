@@ -144,34 +144,58 @@ C_TREE = collection('Tree')
 TREE_BASE = v3(-7.4, 0.78, -6.6)
 
 
+def blocked(p):
+    """True if a branch point would sit inside the building (Blender coords:
+    three's z is -y here). The mezzanine slab is right behind the tree."""
+    x, y, z = p.x, p.y, p.z
+    if 6.85 < y < 10.4 and 4.1 < z < 5.1:      # mezzanine slab
+        return True
+    if y > 9.75 or x < -10.75 or z > 10.2:     # back wall, left wall, roof
+        return True
+    if y > 8.5 and (-8.95 < x < -7.45 or -5.35 < x < -3.85):  # back pillars
+        return True
+    if -6.5 < y < -2.4 and x < -5.0 and z < 1.6:  # the left terrace in front
+        return True
+    return False
+
+
 def grow_tree(seed=7):
     rng = random.Random(seed)
-    verts, radii, edges, tips = [TREE_BASE.copy()], [0.15], [], []
+    verts, radii, edges, tips = [TREE_BASE.copy()], [0.22], [], []
+    FORWARD = Vector((0.15, -1.0, 0.35)).normalized()  # toward the viewer, a little up
 
     def branch(parent, pos, d, length, radius, depth):
-        steps = max(2, int(length / 0.32))
+        steps = max(2, int(length / 0.34))
         cur_i, cur = parent, pos.copy()
         for s in range(steps):
             d = (d + Vector((rng.uniform(-.18, .18), rng.uniform(-.18, .18), rng.uniform(-.04, .14)))).normalized()
-            cur = cur + d * (length / steps)
-            r = max(0.012, radius * (1 - 0.5 * (s + 1) / steps))
+            nxt = cur + d * (length / steps)
+            tries = 0
+            while blocked(nxt) and tries < 4:  # steer around walls and the slab
+                d = (d + FORWARD * 0.9).normalized()
+                nxt = cur + d * (length / steps)
+                tries += 1
+            if blocked(nxt):
+                break
+            cur = nxt
+            r = max(0.014, radius * (1 - 0.5 * (s + 1) / steps))
             verts.append(cur.copy()); radii.append(r)
             edges.append((cur_i, len(verts) - 1)); cur_i = len(verts) - 1
-            if 0 < depth < 4 and s >= steps // 2 and rng.random() < 0.4:
+            if 0 < depth < 5 and s >= steps // 2 and rng.random() < 0.42:
                 side = d.cross(Vector((0, 0, 1))).normalized() if abs(d.z) < 0.99 else Vector((1, 0, 0))
                 nd = (d + side * rng.choice((-1, 1)) * rng.uniform(0.6, 1.0) + Vector((0, 0, 0.2))).normalized()
                 branch(cur_i, cur, nd, length * 0.55, r * 0.7, depth + 1)
-        if depth < 4:
+        if depth < 5:
             n = 2 if depth else 3
             for k in range(n):
                 ang = (k / n) * 6.283 + rng.uniform(-0.4, 0.4)
                 spread = Vector((math.cos(ang), math.sin(ang), 0)) * rng.uniform(0.55, 0.9)
                 nd = (d * 0.9 + spread).normalized()
-                branch(cur_i, cur, nd, length * rng.uniform(0.6, 0.72), radius * 0.62, depth + 1)
+                branch(cur_i, cur, nd, length * rng.uniform(0.62, 0.74), radius * 0.64, depth + 1)
         else:
             tips.append((cur.copy(), d.copy()))
 
-    branch(0, TREE_BASE, Vector((0.12, 0.05, 1)).normalized(), 2.8, 0.15, 0)
+    branch(0, TREE_BASE, Vector((0.12, -0.22, 1)).normalized(), 3.6, 0.22, 0)
     return verts, radii, edges, tips
 
 
@@ -188,6 +212,9 @@ tme.skin_vertices[0].data[0].use_root = True
 bpy.context.view_layer.objects.active = tree
 tree.select_set(True)
 bpy.ops.object.modifier_apply(modifier='skin')
+dec = tree.modifiers.new('decimate', 'DECIMATE')
+dec.ratio = 0.5
+bpy.ops.object.modifier_apply(modifier='decimate')
 bpy.ops.object.shade_smooth()
 tree.select_set(False)
 bark = bpy.data.materials.new('bark')
@@ -207,12 +234,14 @@ leaf_mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value =
 lme = bpy.data.meshes.new('leaf_proxies')
 lverts, lfaces = [], []
 for (p, d) in tips:
-    for k in range(rng.randint(12, 18)):
-        off = Vector((rng.gauss(0, 0.32), rng.gauss(0, 0.32), rng.gauss(0.05, 0.22)))
+    for k in range(rng.randint(16, 24)):
+        off = Vector((rng.gauss(0, 0.42), rng.gauss(0, 0.42), rng.gauss(0.05, 0.28)))
         c = p + off
+        if blocked(c):
+            continue
         yaw = rng.uniform(0, 6.283)
         tilt = rng.uniform(0.6, 1.5)
-        s = rng.uniform(0.38, 0.6)
+        s = rng.uniform(0.42, 0.68)
         # back to three.js coordinates for the page: (x, y, z) = (bx, bz, -by)
         LEAVES.append([round(c.x, 3), round(c.z, 3), round(-c.y, 3), round(yaw, 3), round(tilt, 3), round(s, 3)])
         hx, hy = 0.08 * s / 0.5, 0.15 * s / 0.5
