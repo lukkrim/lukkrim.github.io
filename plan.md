@@ -82,6 +82,7 @@ A second version of the site, in the style of a cinematic 3D portfolio: a concre
 - [x] Plants: real clumps of stalks with folded, veined leaves that sway gently (in the shader, no per-frame JS); about 770 leaves on desktop, 425 on phones
 - [x] Pool: slow rolling waves, a stronger mirror the flatter you look across it, and glints where waves catch the skylight
 - [x] Performance: concrete uses a cheaper lighting model that looks the same (about a third less GPU per frame), which pays for the above; on a slow machine the reflection refreshes every other frame before the resolution drops
+- [x] Nav jumps morph once: clicking a section (or a project in the Work list) goes straight from the current shape to the destination's, and the camera heads straight there, instead of flicking through every shape scrolled past. Scrolling by hand mid-jump hands control back to the scroll. Work lands on its first project fully formed
 
 ## Needs something from me
 

@@ -96,6 +96,9 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   const tmp = new THREE.Vector3();
 
   function setPreset(name) {
+    // while jumping across the page the camera heads straight for the
+    // destination; the sections passed on the way don't pull it around
+    if (travelY !== null) { pendingPreset = name; return; }
     preset = PRESETS[name] ?? PRESETS.index;
   }
 
@@ -124,6 +127,32 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   let smoothY = window.scrollY;
   let glideY = window.scrollY;
   let scrubWanted = true;
+  // A jump from the nav: the page scrolls past several stops, but the object
+  // morphs once, straight from where it is to the destination's shape.
+  let travelY = null, travelStill = 0, travelLastY = 0, travelMoved = false, pendingPreset = null;
+
+  function travelTo(y, section) {
+    const st = scrubState(y);
+    if (!st) return false;
+    const at = st.m < 0.5 ? st.a : st.b;
+    travelY = y;
+    travelStill = 0;
+    travelMoved = false;
+    travelLastY = window.scrollY;
+    pendingPreset = null;
+    preset = PRESETS[section] ?? preset;
+    scrubWanted = false;
+    if (particles.shape !== at.shape) particles.setShape(at.shape, at.tint);
+    return true;
+  }
+  function endTravel() {
+    if (travelY === null) return;
+    travelY = null;
+    if (pendingPreset) preset = PRESETS[pendingPreset] ?? preset;
+    pendingPreset = null;
+    smoothY = glideY = window.scrollY; // don't glide back through the stops we skipped
+    scrubWanted = true;
+  }
 
   function scrubState(y) {
     if (!stops.length) return null;
@@ -149,6 +178,17 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     glideY += (window.scrollY - glideY) * k;
     smoothY += (glideY - smoothY) * k;
     if (Math.abs(window.scrollY - smoothY) < 0.5 && Math.abs(window.scrollY - glideY) < 0.5) smoothY = glideY = window.scrollY;
+    if (travelY !== null) {
+      // done when the scroll arrives, or stops anywhere for a moment
+      // (the visitor took over, or the target was past the end of the page)
+      const moving = Math.abs(window.scrollY - travelLastY) >= 0.5;
+      travelMoved = travelMoved || moving;
+      travelStill = moving ? 0 : travelStill + dt;
+      travelLastY = window.scrollY;
+      // a smooth scroll can take a moment to start, so allow longer then
+      if (Math.abs(window.scrollY - travelY) < 2 || travelStill > (travelMoved ? 0.25 : 4)) endTravel();
+      else return;
+    }
     if (!scrubWanted) return;
     const st = scrubState(smoothY);
     if (!st) return;
@@ -279,6 +319,10 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     // timed morph to one shape, ignoring scroll (project detail view)
     setShape(name, tint) { scrubWanted = false; particles.setShape(name, tint); },
     resumeScrub() { scrubWanted = true; },
+    // nav jump: one direct morph to the shape at scroll position y
+    travelTo,
+    // the visitor scrolled by hand mid-jump: follow the scroll again
+    cancelTravel: endTravel,
     setStops(list) { stops = list; },
     syncScroll() { smoothY = glideY = window.scrollY; },
     project,

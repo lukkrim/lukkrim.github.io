@@ -78,7 +78,42 @@ function projectY(i) {
   return work.offsetTop + ((i + 0.5) / projects.length) * (work.offsetHeight - window.innerHeight);
 }
 function scrollToProject(i, instant = false) {
-  window.scrollTo({ top: projectY(i), behavior: instant || reduced ? 'instant' : 'smooth' });
+  if (instant || reduced) window.scrollTo({ top: projectY(i), behavior: 'instant' });
+  else jumpTo(projectY(i), 'work');
+}
+
+/* ---------------------------------------------------------------- jumps -- */
+
+// Clicking a section in the nav scrolls past every shape in between. The
+// stage morphs once, straight to the destination's shape, instead of
+// flicking through all of them on the way.
+function jumpTo(y, section) {
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  y = Math.max(0, Math.min(max, Math.round(y)));
+  if (stage && detailIndex < 0) stage.travelTo(y, section);
+  window.scrollTo({ top: y, behavior: reduced ? 'instant' : 'smooth' });
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a || a.classList.contains('skip') || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  const id = a.getAttribute('href').slice(1);
+  const el = document.getElementById(id);
+  if (!el || !el.matches('[data-section]')) return;
+  e.preventDefault();
+  // Work's first project is a little way in; land on it fully formed
+  const y = id === 'work' ? projectY(0) : el.getBoundingClientRect().top + window.scrollY;
+  jumpTo(y, id);
+  history.replaceState(null, '', `#${id}`);
+  el.setAttribute('tabindex', '-1');
+  el.focus({ preventScroll: true });
+});
+// scrolling by hand mid-jump hands the object back to the scroll
+const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+for (const type of ['wheel', 'touchstart', 'keydown']) {
+  window.addEventListener(type, (e) => {
+    if (type === 'keydown' && !scrollKeys.has(e.key)) return;
+    if (stage) stage.cancelTravel();
+  }, { passive: true });
 }
 
 /* ----------------------------------------------------------- shape stops -- */

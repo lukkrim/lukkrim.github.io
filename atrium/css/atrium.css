@@ -46,6 +46,7 @@ strong { font-weight: 500; color: #fff; }
 .skip { position: absolute; left: -9999px; top: 8px; z-index: 100; background: var(--ink); color: var(--bg); padding: 8px 12px; }
 .skip:focus { left: 8px; }
 :focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; }
+[data-section]:focus { outline: none; }
 
 /* ---------------------------------------------------------------- stage -- */
 
