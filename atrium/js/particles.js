@@ -1,14 +1,18 @@
 // The glowing object: one Points cloud that morphs between shapes.
 // Each particle keeps a "from" and a "to" position; uMix runs the morph
 // (break apart, drift, gather) and uSwirl scales how far pieces fly
-// (0 under reduced motion: a plain blend).
+// (0 under reduced motion: a plain blend). uBurst throws the shape apart
+// for a moment when it's clicked; uFocus lights up tagged parts of a shape
+// (a window of the stack, a side of the net).
 import * as THREE from 'three';
 
 const vert = /* glsl */ `
   attribute vec3 aTo;
   attribute vec4 aRand;        // x: delay, y: size, z: phase, w: brightness
-  uniform float uTime, uMix, uSwirl, uSize, uIntro, uPush;
-  uniform vec3 uRayO, uRayD;
+  attribute float aGroup;      // which part of the shown shape (-1: none)
+  uniform float uTime, uMix, uSwirl, uSize, uIntro, uPush, uBurst, uFocusDim;
+  uniform vec3 uRayO, uRayD, uFocusPush;
+  uniform vec4 uFocus;
   varying float vBright;
 
   vec3 hash3(float n) { return fract(sin(vec3(n, n + 1.7, n + 3.1)) * 43758.5453) * 2.0 - 1.0; }
@@ -44,6 +48,13 @@ const vert = /* glsl */ `
 
     q += 0.022 * vec3(sin(uTime * 0.7 + ph), cos(uTime * 0.9 + ph * 1.3), sin(uTime * 0.6 + ph * 0.7));
 
+    // a lit part steps toward the viewer; the rest of the shape dims
+    float fw = aGroup < -0.5 ? 0.0 : dot(uFocus, vec4(equal(vec4(aGroup), vec4(0.0, 1.0, 2.0, 3.0))));
+    q += uFocusPush * fw;
+
+    // clicked: the same chunks fly out a little and spring back
+    q += shard(q, aRand.x * 91.7) * uBurst * (0.45 + 0.25 * aRand.y);
+
     // intro: particles start as a loose cloud and gather
     vec3 dir = normalize(hash3(aRand.x * 91.7 + aRand.z * 13.1) + 1e-4);
     q = mix(dir * (4.0 + 3.0 * aRand.y) + vec3(0.0, 2.0, 0.0), q, uIntro);
@@ -62,7 +73,8 @@ const vert = /* glsl */ `
     vec4 mv = viewMatrix * world;
     gl_Position = projectionMatrix * mv;
     gl_PointSize = uSize * (0.45 + aRand.y * 0.95) / -mv.z;
-    vBright = (0.45 + 0.55 * aRand.w) * (1.0 + f * 2.2 + scatter * 0.35) * (0.35 + 0.65 * uIntro);
+    vBright = (0.45 + 0.55 * aRand.w) * (1.0 + f * 2.2 + scatter * 0.35 + uBurst * 0.35) * (0.35 + 0.65 * uIntro);
+    vBright *= (1.0 + fw * 1.4) * (1.0 - uFocusDim * 0.6 * (1.0 - fw));
   }
 `;
 
@@ -94,6 +106,9 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
   geo.setAttribute('position', fromAttr);
   geo.setAttribute('aTo', toAttr);
   geo.setAttribute('aRand', new THREE.BufferAttribute(rand, 4));
+  const groups = new Float32Array(count).fill(-1);
+  const groupAttr = new THREE.BufferAttribute(groups, 1);
+  geo.setAttribute('aGroup', groupAttr);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 8);
 
   const uniforms = {
@@ -103,6 +118,10 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
     uSize: { value: 60 },
     uIntro: { value: reduced ? 1 : 0 },
     uPush: { value: 0 },
+    uBurst: { value: 0 },
+    uFocus: { value: new THREE.Vector4() },
+    uFocusDim: { value: 0 },
+    uFocusPush: { value: new THREE.Vector3() },
     uGain: { value: 0.6 },
     uRayO: { value: new THREE.Vector3(0, 0, 100) },
     uRayD: { value: new THREE.Vector3(0, 0, -1) },
@@ -125,13 +144,16 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
   let current = 'moon';
   let mix = 1;
   const targetColor = new THREE.Color().copy(uniforms.uColor.value);
-  const duration = reduced ? 0.9 : 2.6;
+  // calm: the morph is a plain blend with no flying pieces (reduced motion,
+  // or the "Less motion" switch)
+  let calm = reduced;
+  const duration = () => (calm ? 0.9 : 2.6);
 
   function smooth(t) { return t * t * (3 - 2 * t); }
   // how far particle i has swapped from `from` to `to` at morph m (matches the shader's w)
   function swapAt(m, i) {
     const p = Math.min(1, Math.max(0, m * 1.3 - delays[i] * 0.3));
-    const lo = reduced ? 0 : 0.3, hi = reduced ? 1 : 0.7;
+    const lo = calm ? 0 : 0.3, hi = calm ? 1 : 0.7;
     return smooth(Math.min(1, Math.max(0, (p - lo) / (hi - lo))));
   }
 
@@ -156,7 +178,7 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
     }
     current = m < 0.5 ? a : b;
     uniforms.uMix.value = m;
-    uniforms.uSwirl.value = reduced ? 0 : 1;
+    uniforms.uSwirl.value = calm ? 0 : 1;
     tintA.setRGB(ta[0], ta[1], ta[2]);
     tintB.setRGB(tb[0], tb[1], tb[2]);
     targetColor.copy(tintA).lerp(tintB, m);
@@ -204,15 +226,50 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
   function update(dt, time) {
     uniforms.uTime.value = time;
     if (mode === 'free') {
-      if (mix < 1) mix = Math.min(1, mix + dt / duration);
+      if (mix < 1) mix = Math.min(1, mix + dt / duration());
       uniforms.uMix.value = mix;
-      uniforms.uSwirl.value = reduced ? 0 : 1;
+      uniforms.uSwirl.value = calm ? 0 : 1;
     }
+    updateFocus(dt);
     uniforms.uColor.value.lerp(targetColor, Math.min(1, dt * (mode === 'scrub' ? 8 : 2.5)));
   }
 
+  /* lit parts ------------------------------------------------------------ */
+  // The page asks for parts of one shape to light up; they only show while
+  // that shape is on screen and fully formed.
+  let focusShape = null, groupsOf = null;
+  const focusWant = new THREE.Vector4(), focusNow = new THREE.Vector4(), pushWant = new THREE.Vector3();
+  function setFocus(shape, weights = [0, 0, 0, 0], push = [0, 0, 0]) {
+    focusShape = shape;
+    focusWant.fromArray(weights);
+    pushWant.fromArray(push);
+  }
+  function updateFocus(dt) {
+    // which shape the particles are showing decides which parts they belong to
+    if (groupsOf !== current) {
+      groupsOf = current;
+      const g = shapes[current]?.groups;
+      if (g) groups.set(g); else groups.fill(-1);
+      groupAttr.needsUpdate = true;
+    }
+    const m = uniforms.uMix.value;
+    const formed = mode === 'scrub' ? Math.max(0, 1 - Math.min(m, 1 - m) * 6) : (mix >= 1 ? 1 : 0);
+    const on = current === focusShape && shapes[current]?.groups ? formed : 0;
+    const k = Math.min(1, dt * 5);
+    focusNow.x += (focusWant.x * on - focusNow.x) * k;
+    focusNow.y += (focusWant.y * on - focusNow.y) * k;
+    focusNow.z += (focusWant.z * on - focusNow.z) * k;
+    focusNow.w += (focusWant.w * on - focusNow.w) * k;
+    uniforms.uFocus.value.copy(focusNow);
+    const lit = Math.max(focusNow.x, focusNow.y, focusNow.z, focusNow.w);
+    const even = Math.min(focusNow.x, focusNow.y, focusNow.z, focusNow.w);
+    uniforms.uFocusDim.value = lit - even; // lighting everything dims nothing
+    uniforms.uFocusPush.value.copy(pushWant).multiplyScalar(calm ? 0 : 1);
+  }
+
   return {
-    points, uniforms, setShape, scrub, update,
+    points, uniforms, setShape, scrub, update, setFocus,
+    setCalm(v) { calm = v; },
     get shape() { return current; },
     get mode() { return mode; },
     get settled() { return mode === 'free' && mix >= 1; },

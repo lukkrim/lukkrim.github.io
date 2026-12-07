@@ -610,6 +610,11 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   scene.add(rain);
   let rainTarget = 0, rainNow = 0, lastT = 0;
   group.setRain = (v) => { rainTarget = v; };
+  // "Less motion": the plants and the pool hold still
+  group.setCalm = (on) => {
+    swayAmt.value = on || reduced ? 0 : 1;
+    if (group.water) group.water.uWave.value = on || reduced ? 0 : 1;
+  };
 
   const baseUpdate = group.update;
   group.update = (t) => {

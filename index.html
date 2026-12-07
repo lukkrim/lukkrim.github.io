@@ -72,10 +72,13 @@
     </div>
   </header>
 
-  <div class="hud hud--bottom mono" aria-hidden="true">
-    <span><span class="dim">San Diego</span> <span id="clock">--:--:--</span> <span class="dim" id="skyWord"></span></span>
-    <span class="hud__mid" id="hudHint">scroll ↓</span>
-    <span><span class="dim">32.88°N 117.24°W</span> · <span id="hudCount">01 / 06</span></span>
+  <div class="hud hud--bottom mono">
+    <span aria-hidden="true"><span class="dim">San Diego</span> <span id="clock">--:--:--</span> <span class="dim" id="skyWord"></span></span>
+    <span class="hud__mid" id="hudHint" aria-hidden="true">scroll ↓</span>
+    <div class="hud__end">
+      <span aria-hidden="true"><span class="dim hud__coords">32.88°N 117.24°W</span> <span id="hudCount">01 / 06</span></span>
+      <button class="calm-toggle mono" type="button" id="calmToggle" aria-pressed="false">Less motion</button>
+    </div>
   </div>
   <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
@@ -89,7 +92,6 @@
     <!-- 01 index -->
     <section class="screen screen--index" id="index" data-section="index">
       <div class="intro">
-        <p class="kicker mono">[ portfolio ]</p>
         <h1 class="display">Samson Wan</h1>
         <p class="lede">Math-CS + Data Science at UC San Diego. I build frontends people enjoy using, and I research how tiny language models can learn more from less.</p>
         <div class="row">
@@ -108,9 +110,8 @@
     <section class="work" id="work" data-section="work">
       <div class="work__stick">
         <div class="index-list">
-          <p class="kicker mono">[ index ]</p>
           <ol id="projectList" class="mono"></ol>
-          <p class="mono dim index-list__hint">scroll or pick one</p>
+          <p class="mono dim index-list__hint">scroll, pick one, or press ← →</p>
         </div>
         <aside class="callout callout--work" id="workCallout" data-callout="work">
           <p class="tags mono" id="wTags"></p>
@@ -125,17 +126,16 @@
     <!-- 03 research -->
     <section class="screen screen--left" id="research" data-section="research">
       <div class="panel">
-        <p class="kicker mono">[ research · babylm ]</p>
         <h2 class="display">How much can a model learn from what a child hears?</h2>
-        <p class="meta mono dim">Undergraduate researcher · DSC 180 capstone · UC San Diego · Sep 2026 → Mar 2027</p>
+        <p class="meta mono dim">Undergraduate researcher, DSC 180 capstone, UC San Diego<br />Sep 2026 – Mar 2027</p>
         <p>I'm working on sample-efficient pretraining under BabyLM's developmentally plausible data budget: about <strong>100M words</strong>, roughly what a child hears by age 13. Big LLMs train on trillions of tokens.</p>
         <p><span class="mono hl">My idea:</span> let the model sharpen its own learning signal. A self-improving objective that combines self-distillation from an EMA teacher with dynamic loss-based sample reweighting, so no external teacher and no extra data are needed.</p>
         <div class="grid2 mono" role="table" aria-label="Ablation design">
-          <span role="columnheader"></span><span role="columnheader" class="dim">reweight off</span><span role="columnheader" class="dim">reweight on</span>
-          <span class="dim" role="rowheader">EMA distill off</span><span class="cell">Baseline</span><span class="cell">Reweight only</span>
-          <span class="dim" role="rowheader">EMA distill on</span><span class="cell">Distill only</span><span class="cell cell--hi">Combined ✦</span>
+          <span role="row" class="grid2__row"><span role="columnheader"></span><span role="columnheader" class="dim">reweight off</span><span role="columnheader" class="dim">reweight on</span></span>
+          <span role="row" class="grid2__row"><span class="dim" role="rowheader">EMA distill off</span><span role="cell"><button class="cell" type="button" data-focus="base" aria-pressed="false">Baseline</button></span><span role="cell"><button class="cell" type="button" data-focus="reweight" aria-pressed="false">Reweight only</button></span></span>
+          <span role="row" class="grid2__row"><span class="dim" role="rowheader">EMA distill on</span><span role="cell"><button class="cell" type="button" data-focus="distill" aria-pressed="false">Distill only</button></span><span role="cell"><button class="cell cell--hi" type="button" data-focus="combined" aria-pressed="false">Combined ✦</button></span></span>
         </div>
-        <p class="small dim">Architecture, tokenizer, data, token budget and hyperparameters stay fixed, so each cell isolates one component.</p>
+        <p class="small dim">Architecture, tokenizer, data, token budget and hyperparameters stay fixed, so each cell isolates one component. Pick a cell to light up the part of the net it changes.</p>
         <ul class="chips mono" aria-label="Evaluated with">
           <li>BLiMP</li><li>BLiMP Supplement</li><li>EWoK</li><li>(Super)GLUE</li><li>loss curves</li><li>× seeds</li>
         </ul>
@@ -145,16 +145,15 @@
     <!-- 04 about -->
     <section class="screen screen--right" id="about" data-section="about">
       <div class="panel">
-        <p class="kicker mono">[ about ]</p>
         <h2 class="display">China → Brooklyn → San Diego.</h2>
         <p>Hi! I'm Rensong (Samson) Wan. I grew up in China, came to New York for high school at Brooklyn Tech, and now study Math &amp; Computer Science and Data Science at UC San Diego, class of 2027.</p>
         <p>I like work that sits between creativity and rigor: shipping interfaces people actually enjoy, and running careful experiments on how models learn.</p>
         <dl class="facts mono">
-          <dt>Stack</dt><dd>Java · Python · React · Vue</dd>
-          <dt>GPA</dt><dd>3.97 / 4.00 · Provost Honors · Magna Cum Laude</dd>
+          <dt>Stack</dt><dd>Java, Python, React, Vue</dd>
+          <dt>GPA</dt><dd>3.97 / 4.00, Provost Honors, Magna Cum Laude</dd>
           <dt>Interned</dt><dd>JD.com, Beijing, twice: ASR models, then frontend</dd>
-          <dt>Speaks</dt><dd>Chinese (native) · English (fluent)</dd>
-          <dt>Off-screen</dt><dd>Table tennis · calisthenics</dd>
+          <dt>Speaks</dt><dd>Chinese (native), English (fluent)</dd>
+          <dt>Off-screen</dt><dd>Table tennis, calisthenics</dd>
         </dl>
       </div>
     </section>
@@ -162,11 +161,10 @@
     <!-- 05 experience -->
     <section class="screen screen--left screen--tall" id="experience" data-section="experience">
       <div class="panel panel--wide">
-        <p class="kicker mono">[ experience ]</p>
         <h2 class="display">Where I've worked.</h2>
         <div class="roles">
           <details>
-            <summary><span class="role__title">Frontend Developer</span><span class="mono dim">JD.com · Beijing</span><span class="mono dim role__when">Jul – Sep 2025</span></summary>
+            <summary><span class="role__title">Frontend Developer</span><span class="mono dim">JD.com, Beijing</span><span class="mono dim role__when">Jul – Sep 2025</span></summary>
             <ul>
               <li>Built interactive Vue.js mini-games inside JD Jinrong, JD's finance app, to keep customers engaged.</li>
               <li>Fed cloud-server API results into automated, AI-driven customer replies, so customers got faster answers.</li>
@@ -174,7 +172,7 @@
             </ul>
           </details>
           <details>
-            <summary><span class="role__title">Frontend Lead / Backend SWE</span><span class="mono dim">NoCrastination · UCSD</span><span class="mono dim role__when">May 2025 – Jan 2026</span></summary>
+            <summary><span class="role__title">Frontend Lead / Backend SWE</span><span class="mono dim">NoCrastination, UCSD</span><span class="mono dim role__when">May 2025 – Jan 2026</span></summary>
             <ul>
               <li>Led the frontend: set the technical direction of the architecture and how the code was structured.</li>
               <li>Broke features into tasks and delegated them across the team, keeping everyone unblocked.</li>
@@ -182,7 +180,7 @@
             </ul>
           </details>
           <details>
-            <summary><span class="role__title">Frontend Software Engineer</span><span class="mono dim">SkillTree · UCSD</span><span class="mono dim role__when">Feb – Jul 2025</span></summary>
+            <summary><span class="role__title">Frontend Software Engineer</span><span class="mono dim">SkillTree, UCSD</span><span class="mono dim role__when">Feb – Jul 2025</span></summary>
             <ul>
               <li>Built reusable components and smooth navigation with React Native + Expo, focused on performance and responsive layouts.</li>
               <li>Worked with the UI/UX team from design through development, giving feedback on usability and accessibility.</li>
@@ -190,7 +188,7 @@
             </ul>
           </details>
           <details>
-            <summary><span class="role__title">AI Algorithm Engineer</span><span class="mono dim">JD.com · Beijing</span><span class="mono dim role__when">Aug – Oct 2024</span></summary>
+            <summary><span class="role__title">AI Algorithm Engineer</span><span class="mono dim">JD.com, Beijing</span><span class="mono dim role__when">Aug – Oct 2024</span></summary>
             <ul>
               <li>Studied how neural network size relates to word error rate in speech recognition models (Python, TensorFlow).</li>
               <li>Fit polynomial regression and gradient descent to the size-vs-error data to steer the architecture.</li>
@@ -201,18 +199,18 @@
 
         <div class="two-col">
           <div>
-            <p class="kicker mono">[ education ]</p>
-            <p class="edu"><strong>UC San Diego</strong><br /><span class="dim">B.S. Math &amp; Computer Science · B.S. Data Science · June 2027 · 3.97 GPA</span></p>
-            <p class="edu"><strong>Brooklyn Technical High School</strong><br /><span class="dim">New York · June 2023 · 4.00 GPA</span></p>
+            <h3 class="subhead">Education</h3>
+            <p class="edu"><strong>UC San Diego</strong><br /><span class="dim">B.S. Math &amp; Computer Science and B.S. Data Science<br />June 2027, 3.97 GPA</span></p>
+            <p class="edu"><strong>Brooklyn Technical High School</strong><br /><span class="dim">New York, June 2023, 4.00 GPA</span></p>
             <ul class="chips mono" aria-label="Relevant courses">
               <li>CSE 100</li><li>CSE 101</li><li>CSE 105</li><li>CSE 120</li><li>CSE 150A</li><li>DSC 100</li><li>DSC 102</li><li>DSC 180</li>
             </ul>
           </div>
           <div>
-            <p class="kicker mono">[ community ]</p>
-            <p class="edu"><strong>Assistant Event Coordinator</strong><br /><span class="dim">UCSD CSSA · events for 400+ people</span></p>
-            <p class="edu"><strong>Mentor</strong><br /><span class="dim">UCSD Mentor Collective · first-year and transfer students</span></p>
-            <p class="edu"><strong>Human Resources</strong><br /><span class="dim">Mood Psychology @ UCSD · recruiting with 20+ applicants</span></p>
+            <h3 class="subhead">Community</h3>
+            <p class="edu"><strong>Assistant Event Coordinator</strong><br /><span class="dim">UCSD CSSA, events for 400+ people</span></p>
+            <p class="edu"><strong>Mentor</strong><br /><span class="dim">UCSD Mentor Collective, for first-year and transfer students</span></p>
+            <p class="edu"><strong>Human Resources</strong><br /><span class="dim">Mood Psychology at UCSD, recruiting from 20+ applicants</span></p>
           </div>
         </div>
       </div>
@@ -221,7 +219,6 @@
     <!-- 06 contact -->
     <section class="screen screen--contact" id="contact" data-section="contact">
       <div class="contact">
-        <p class="kicker mono">[ contact ]</p>
         <h2 class="display">Got something in mind?<br />Let's talk.</h2>
         <p class="dim">Open to internships, research collaborations and fun frontend projects.</p>
         <div class="row row--center">
@@ -234,7 +231,7 @@
           <a class="link mono" href="shared/samson-wan-resume.pdf" target="_blank" rel="noopener">Résumé (PDF) ↗</a>
           <a class="link mono" href="room/" data-site-to="room">The lofi room ☾</a>
         </div>
-        <p class="foot mono dim">built with three.js and a lot of particles · <span id="footMoon"></span></p>
+        <p class="foot mono dim">Built with three.js and a lot of particles.<br /><span id="footMoon"></span></p>
       </div>
     </section>
   </main>

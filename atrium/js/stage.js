@@ -12,10 +12,10 @@ import { createSky } from './sky.js';
 
 // Film look: vignette, a little grain and a hint of colour fringing at the edges.
 const FilmShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 1 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 1 }, uGrain: { value: 1 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform float uTime, uVignette; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uTime, uVignette, uGrain; varying vec2 vUv;
     float rand(vec2 c){ return fract(sin(dot(c, vec2(12.9898,78.233))) * 43758.5453); }
     void main(){
       vec2 c = vUv - 0.5;
@@ -26,7 +26,7 @@ const FilmShader = {
       col.g = texture2D(tDiffuse, vUv).g;
       col.b = texture2D(tDiffuse, vUv - off).b;
       col *= mix(1.0, smoothstep(0.85, 0.15, r2 * 1.9), uVignette);
-      col += (rand(vUv * 900.0 + fract(uTime * 7.0)) - 0.5) * 0.035;
+      col += (rand(vUv * 900.0 + fract(uTime * 7.0)) - 0.5) * 0.035 * uGrain;
       gl_FragColor = vec4(col, 1.0);
     }
   `,
@@ -91,6 +91,12 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   const pointerFast = new THREE.Vector2(0, 0); // quick: particles parting around the cursor
   let pointerActive = 0;
   let intro = reduced ? 1 : 0;
+  // "Less motion" (on by default under reduced motion): no bloom or grain,
+  // no drifting, swaying or camera parallax, and morphs become plain blends
+  let calm = reduced;
+  let particleTime = 0;
+  // clicking the object throws it apart for a moment
+  let burstT = -1, burstFrom = 0, gainPulse = 0;
   let introStart = -1;
   const ray = new THREE.Raycaster();
   const tmp = new THREE.Vector3();
@@ -117,7 +123,8 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   });
   document.addEventListener('pointerleave', () => { pointerActive = 0; });
 
-  function startIntro() { if (introStart < 0) introStart = performance.now(); }
+  let introLen = 2.6;
+  function startIntro(quick = false) { if (introStart < 0) { introStart = performance.now(); introLen = quick ? 1.4 : 2.6; } }
 
   /* scroll-driven morphs ------------------------------------------------ */
   // The page sets `stops`: one shape per scroll position, in order. Between
@@ -160,8 +167,10 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     for (let i = 0; i < stops.length - 1; i++) {
       const A = stops[i], B = stops[i + 1];
       if (y <= B.y) {
-        const span = B.y - A.y;
-        const p = span > 1 ? (y - A.y) / span : 1;
+        // a tall section holds its shape (A.y to A.y2) while it's read
+        const a2 = Math.min(B.y, A.y2 ?? A.y);
+        const span = B.y - a2;
+        const p = y <= a2 ? 0 : span > 1 ? (y - a2) / span : 1;
         const e = Math.min(1, Math.max(0, (p - 0.1) / 0.8));
         return { a: A, b: B, m: e * e * (3 - 2 * e) };
       }
@@ -201,6 +210,32 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     const at = st.m < 0.5 ? st.a : st.b;
     if (particles.shape !== at.shape) particles.setShape(at.shape, at.tint);
     else if (particles.settled && (st.m < 0.001 || st.m > 0.999)) particles.scrub(st.a.shape, st.b.shape, st.m, st.a.tint, st.b.tint);
+  }
+
+  // Is a screen point over the object? (roughly: inside its outline circle)
+  const hitC = new THREE.Vector3(), hitE = new THREE.Vector3();
+  function overObject(x, y) {
+    particles.points.getWorldPosition(hitC);
+    const s = particles.points.scale.x * 1.55;
+    hitE.copy(camera.up).applyQuaternion(camera.quaternion).multiplyScalar(s).add(hitC);
+    hitC.project(camera); hitE.project(camera);
+    const cx = (hitC.x * 0.5 + 0.5) * window.innerWidth, cy = (-hitC.y * 0.5 + 0.5) * window.innerHeight;
+    const ey = (-hitE.y * 0.5 + 0.5) * window.innerHeight, ex = (hitE.x * 0.5 + 0.5) * window.innerWidth;
+    const r = Math.hypot(ex - cx, ey - cy);
+    return Math.hypot(x - cx, y - cy) < r;
+  }
+  function burstNow() {
+    gainPulse = 1;
+    if (calm || intro < 1) return;
+    burstFrom = particles.uniforms.uBurst.value;
+    burstT = 0;
+  }
+  function setCalm(on) {
+    calm = on;
+    particles.setCalm(on);
+    if (atrium.setCalm) atrium.setCalm(on);
+    bloom.enabled = !on;
+    film.uniforms.uGrain.value = on ? 0 : 1;
   }
 
   // where on screen a point of the object is (for the callout line)
@@ -255,15 +290,15 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     simTime += dt;
     const t = simTime;
 
-    if (introStart >= 0 && intro < 1) intro = Math.min(1, intro + dt / 2.6);
+    if (introStart >= 0 && intro < 1) intro = Math.min(1, intro + dt / introLen);
     const ie = 1 - Math.pow(1 - intro, 3);
     particles.uniforms.uIntro.value = reduced ? 1 : ie;
     sky.update(dt, ie);
 
     // camera eases toward the preset, with a little drift from the pointer
     pointerSmooth.lerp(pointer, Math.min(1, dt * 2.5));
-    const k = Math.min(1, dt * (reduced ? 6 : 1.6));
-    const par = reduced ? 0 : 1;
+    const k = Math.min(1, dt * (calm ? 6 : 1.6));
+    const par = calm ? 0 : 1;
     tmp.set(preset.pos[0] + pointerSmooth.x * 0.55 * par, preset.pos[1] + pointerSmooth.y * 0.3 * par, preset.pos[2]);
     if (narrow()) tmp.z += 3.2;
     if (intro < 1) tmp.z += (1 - ie) * 5;
@@ -285,21 +320,40 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     ray.setFromCamera(pointerFast, camera);
     particles.uniforms.uRayO.value.copy(ray.ray.origin);
     particles.uniforms.uRayD.value.copy(ray.ray.direction);
-    particles.uniforms.uPush.value += ((reduced ? 0 : pointerActive) - particles.uniforms.uPush.value) * Math.min(1, dt * 6);
+    particles.uniforms.uPush.value += ((calm ? 0 : pointerActive) - particles.uniforms.uPush.value) * Math.min(1, dt * 6);
 
-    // slow sway so the object feels alive
-    if (!reduced) {
-      particles.points.rotation.y = Math.sin(t * 0.18) * 0.22;
-      particles.points.position.y = 2.6 + Math.sin(t * 0.6) * 0.06;
+    // slow sway so the object feels alive (settles still in calm mode)
+    if (!calm) particleTime += dt;
+    const sk = Math.min(1, dt * 3);
+    const rotY = calm ? 0 : Math.sin(t * 0.18) * 0.22;
+    const posY = 2.6 + (calm ? 0 : Math.sin(t * 0.6) * 0.06);
+    particles.points.rotation.y += (rotY - particles.points.rotation.y) * sk;
+    particles.points.position.y += (posY - particles.points.position.y) * sk;
+
+    // click burst: out fast, then gather back with a small overshoot
+    let burst = 0;
+    if (burstT >= 0) {
+      burstT += dt;
+      const rise = 0.14;
+      if (burstT < rise) { const e = burstT / rise; burst = burstFrom + (1 - burstFrom) * (1 - Math.pow(1 - e, 3)); }
+      else {
+        const u = burstT - rise;
+        burst = Math.exp(-3.2 * u) * Math.cos(4.6 * u);
+        if (burst < 0) burst *= 0.35;
+        if (u > 2.2) { burst = 0; burstT = -1; }
+      }
     }
+    particles.uniforms.uBurst.value = burst;
+    gainPulse = Math.max(0, gainPulse - dt * 1.4);
+    particles.uniforms.uGain.value = (calm ? 0.78 : 0.6) + gainPulse * 0.12;
 
     const dpr = renderer.getPixelRatio();
     particles.uniforms.uSize.value = (narrow() ? 36 : 44) * dpr;
     driveMorph(dt);
-    particles.update(dt, t);
-    // the plinth's beam brightens while the shape is mid-morph
+    particles.update(dt, particleTime);
+    // the plinth's beam brightens while the shape is mid-morph (or thrown apart)
     const mix = Math.min(1, Math.max(0, particles.uniforms.uMix.value));
-    atrium.setProjector(Math.sin(Math.PI * mix) * Math.min(1, particles.uniforms.uSwirl.value + 0.5));
+    atrium.setProjector(Math.max(Math.sin(Math.PI * mix) * Math.min(1, particles.uniforms.uSwirl.value + 0.5), Math.max(0, burst), gainPulse));
     atrium.update(t);
     film.uniforms.uTime.value = t;
 
@@ -324,6 +378,11 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     // the visitor scrolled by hand mid-jump: follow the scroll again
     cancelTravel: endTravel,
     setStops(list) { stops = list; },
+    overObject,
+    burst: burstNow,
+    setCalm,
+    // light up parts of a shape: weights for its tagged parts, and how far they step out
+    setFocus(shape, weights, push) { particles.setFocus(shape, weights, push); },
     syncScroll() { smoothY = glideY = window.scrollY; },
     project,
     set onFrame(fn) { onFrame = fn; },

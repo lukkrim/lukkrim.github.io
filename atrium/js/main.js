@@ -8,12 +8,19 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lite = matchMedia('(pointer: coarse)').matches || window.innerWidth < 760 || (navigator.hardwareConcurrency || 8) <= 4;
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+};
+// "Less motion": remembered per browser; starts on if the system asks for reduced motion
+let calm = store.get('atrium:calm') === null ? reduced : store.get('atrium:calm') === '1';
+const still = () => reduced || calm;
 
 /* ------------------------------------------------------------ scramble -- */
 
 const GLYPHS = '!<>-_\\/[]{}=+*^?#01';
 function scramble(el, text) {
-  if (reduced || !el) { if (el) el.textContent = text; return; }
+  if (still() || !el) { if (el) el.textContent = text; return; }
   const from = el.textContent;
   const len = Math.max(from.length, text.length);
   const queue = Array.from({ length: len }, (_, i) => ({ to: text[i] || '', start: Math.floor(Math.random() * 12), end: 12 + Math.floor(Math.random() * 18) }));
@@ -35,7 +42,7 @@ function scramble(el, text) {
 
 const phase = moonPhase();
 $('#moonName').textContent = phase.name;
-$('#moonLit').textContent = `${Math.round(phase.lit * 100)}% lit · drawn from tonight's real phase`;
+$('#moonLit').textContent = `${Math.round(phase.lit * 100)}% lit, drawn from tonight's real phase`;
 $('#footMoon').textContent = `tonight: ${phase.name.toLowerCase()}, ${Math.round(phase.lit * 100)}% lit`;
 
 /* --------------------------------------------------------------- clock -- */
@@ -78,7 +85,7 @@ function projectY(i) {
   return work.offsetTop + ((i + 0.5) / projects.length) * (work.offsetHeight - window.innerHeight);
 }
 function scrollToProject(i, instant = false) {
-  if (instant || reduced) window.scrollTo({ top: projectY(i), behavior: 'instant' });
+  if (instant || still()) window.scrollTo({ top: projectY(i), behavior: 'instant' });
   else jumpTo(projectY(i), 'work');
 }
 
@@ -91,7 +98,7 @@ function jumpTo(y, section) {
   const max = document.documentElement.scrollHeight - window.innerHeight;
   y = Math.max(0, Math.min(max, Math.round(y)));
   if (stage && detailIndex < 0) stage.travelTo(y, section);
-  window.scrollTo({ top: y, behavior: reduced ? 'instant' : 'smooth' });
+  window.scrollTo({ top: y, behavior: still() ? 'instant' : 'smooth' });
 }
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="#"]');
@@ -127,10 +134,16 @@ function computeStops() {
   projects.forEach((p, i) => list.push({ y: projectY(i), shape: p.shape, tint: p.tint }));
   for (const id of ['research', 'about', 'experience', 'contact']) {
     const el = document.getElementById(id);
-    list.push({ y: el.getBoundingClientRect().top + window.scrollY, shape: sectionShapes[id].shape, tint: sectionShapes[id].tint });
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    // a section taller than the screen keeps its shape until its end is in view
+    list.push({ y: top, y2: top + Math.max(0, el.offsetHeight - window.innerHeight), shape: sectionShapes[id].shape, tint: sectionShapes[id].tint });
   }
   let prev = -Infinity;
-  for (const s of list) { s.y = Math.max(prev + 1, Math.min(max, s.y)); prev = s.y; }
+  for (const s of list) {
+    s.y = Math.max(prev + 1, Math.min(max, s.y));
+    s.y2 = Math.max(s.y, Math.min(max, s.y2 ?? s.y));
+    prev = s.y2;
+  }
   stage.setStops(list);
 }
 
@@ -141,6 +154,7 @@ async function loadStage() {
   try {
     const { createStage } = await import('./stage.js');
     stage = createStage($('#gl'), { lite, reduced, onSkyLabel: (t) => { $('#skyWord').textContent = t; } });
+    if (stage) stage.setCalm(calm);
   } catch (err) {
     console.warn('3D scene unavailable', err);
     stage = null;
@@ -180,6 +194,7 @@ function apply(name) {
     const idx = sections.findIndex((s) => s.dataset.section === name);
     hudCount.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(sections.length).padStart(2, '0')}`;
     if (stage && detailIndex < 0) stage.setPreset(name);
+    showFocus(name);
   }
 }
 
@@ -280,7 +295,7 @@ function fillDetail(i) {
   $('#dBody').textContent = p.body;
   const facts = $('#dFacts');
   facts.innerHTML = '';
-  for (const [k, v] of [['Project', p.name], ['Type', p.group === 'Coursework' ? 'UCSD coursework' : 'Side project'], ['Stack', p.stack.join(' · ')], ['Status', p.status]]) {
+  for (const [k, v] of [['Project', p.name], ['Type', p.group === 'Coursework' ? 'UCSD coursework' : 'Side project'], ['Stack', p.stack.join(', ')], ['Status', p.status]]) {
     const dt = document.createElement('dt'); dt.textContent = k;
     const dd = document.createElement('dd'); dd.textContent = v;
     facts.append(dt, dd);
@@ -341,6 +356,103 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+/* ------------------------------------------------- step through projects -- */
+
+// ← → (or J / K) move between projects in Work, and between project pages
+// when one is open. Up/down keep scrolling the page as usual.
+let stepTarget = -1, stepAt = 0;
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  const k = e.key.toLowerCase();
+  const dir = k === 'arrowright' || k === 'j' ? 1 : k === 'arrowleft' || k === 'k' ? -1 : 0;
+  if (!dir || !finished) return;
+  const n = projects.length;
+  if (detailIndex >= 0) {
+    e.preventDefault();
+    const i = (detailIndex + dir + n) % n;
+    workIndex = -1;
+    setWorkIndex(i);
+    openDetail(i);
+    return;
+  }
+  if (current !== 'work') return;
+  e.preventDefault();
+  // presses in quick succession keep counting from the last target, not
+  // from wherever the scroll has got to
+  const from = stepTarget >= 0 && performance.now() - stepAt < 1500 ? stepTarget : workIndex;
+  const i = Math.max(0, Math.min(n - 1, from + dir));
+  stepTarget = i; stepAt = performance.now();
+  if (i !== workIndex || from !== workIndex) scrollToProject(i);
+});
+
+/* -------------------------------------------------- click the object -- */
+
+// Clicking (or tapping) the object throws it apart for a moment. Text,
+// links and buttons on top of it keep their own clicks.
+const ownClicks = 'a, button, input, summary, details, p, h1, h2, h3, li, dd, dt, .grid2, .hud, .callout, .detail';
+document.addEventListener('click', (e) => {
+  if (!stage || detailIndex >= 0 || !finished || e.target.closest(ownClicks)) return;
+  if (stage.overObject(e.clientX, e.clientY)) stage.burst();
+});
+let hoverQueued = false, hoverEvt = null;
+window.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  hoverEvt = e;
+  if (hoverQueued) return;
+  hoverQueued = true;
+  requestAnimationFrame(() => {
+    hoverQueued = false;
+    const over = !!stage && finished && detailIndex < 0 && !hoverEvt.target.closest?.(ownClicks) && stage.overObject(hoverEvt.clientX, hoverEvt.clientY);
+    document.body.classList.toggle('over-object', over);
+  });
+}, { passive: true });
+
+/* ---------------------------------------------------------- lit parts -- */
+
+// Research: each cell of the ablation grid lights the part of the net it
+// changes. Experience: an open role brings its window of the stack forward
+// (most recent role = front window).
+const NET_PARTS = {
+  base: [0.55, 0.55, 0.55, 0.55], // the plain model, evenly
+  reweight: [1, 0, 0, 1], // reweighting acts on the incoming samples
+  distill: [0, 0.35, 1, 0], // the EMA teacher shapes the outputs
+  combined: [1, 0.35, 1, 1],
+};
+let netPart = null;
+const cellButtons = $$('.grid2 .cell');
+cellButtons.forEach((b) => b.addEventListener('click', () => {
+  netPart = netPart === b.dataset.focus ? null : b.dataset.focus;
+  cellButtons.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.focus === netPart)));
+  showFocus(current);
+}));
+const roleRows = $$('.roles details');
+function showFocus(name) {
+  if (!stage) return;
+  if (name === 'research') {
+    stage.setFocus('net', NET_PARTS[netPart] ?? [0, 0, 0, 0], [-0.04, 0.02, 0.18]);
+  } else if (name === 'experience') {
+    const w = [0, 0, 0, 0];
+    roleRows.forEach((d, k) => { if (d.open && k < 4) w[3 - k] = 1; });
+    stage.setFocus('stack', w, [0.26, -0.06, 0.7]);
+  } else {
+    stage.setFocus(null);
+  }
+}
+roleRows.forEach((d) => d.addEventListener('toggle', () => showFocus(current)));
+
+/* ------------------------------------------------------- less motion -- */
+
+const calmBtn = $('#calmToggle');
+function applyCalm(on, save = false) {
+  calm = on;
+  calmBtn.setAttribute('aria-pressed', String(on));
+  document.documentElement.classList.toggle('calm', on);
+  if (stage) stage.setCalm(on);
+  if (save) store.set('atrium:calm', on ? '1' : '0');
+}
+calmBtn.addEventListener('click', () => applyCalm(!calm, true));
+applyCalm(calm);
+
 /* ---------------------------------------------------------------- copy -- */
 
 const copyBtn = $('#copyEmail');
@@ -362,6 +474,9 @@ const loader = $('#loader');
 const count = $('#loadCount');
 const bar = $('#loadBar');
 const msg = $('#loadMsg');
+// Returning visitors get a plain, quick fade instead of the counting loader
+const returning = store.get('atrium:seen') === '1';
+if (returning) loader.classList.add('loader--quick');
 const msgs = ['pouring concrete', 'filling the pool', 'opening the skylight', 'checking tonight’s moon', 'gathering particles'];
 let shown = 0;
 let target = 8;
@@ -384,10 +499,11 @@ function finish() {
     bar.style.width = '100%';
     loader.classList.add('done');
     document.body.classList.add('ready');
-    if (stage) stage.startIntro();
+    if (stage) stage.startIntro(returning);
     scramble($('.intro h1'), 'Samson Wan');
     scramble($('#moonName'), phase.name);
-  }, reduced ? 0 : 450);
+    store.set('atrium:seen', '1');
+  }, reduced || returning ? 0 : 450);
 }
 addEventListener('keydown', () => { if (!finished && stage) finish(); }, { once: false });
 
@@ -404,7 +520,7 @@ addEventListener('keydown', () => { if (!finished && stage) finish(); }, { once:
     await stage.firstFrame;
   }
   await fontWait;
-  await new Promise((r) => setTimeout(r, reduced ? 0 : 500));
+  await new Promise((r) => setTimeout(r, reduced || returning ? 0 : 500));
   computeStops();
   onScroll();
   fadeEdges();

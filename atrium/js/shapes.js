@@ -95,16 +95,24 @@ function dust(count) {
   return (dustCache = out);
 }
 
-function build(count, seed, sample, post) {
+// Some shapes have parts the page can light up (a window of the stack, a
+// side of the net). A sampler sets `tag` to the part it just drew from;
+// build() keeps it per point in out.groups (-1: no part, dust included).
+let tag = -1;
+function build(count, seed, sample, post, tagged = false) {
   const out = new Float32Array(count * 3);
+  const groups = tagged ? new Float32Array(count).fill(-1) : null;
   const nDust = Math.floor(count * DUST_SHARE);
   out.set(dust(nDust));
   const r = mulberry32(seed);
   for (let i = nDust; i < count; i++) {
+    tag = -1;
     let p = sample(r);
     if (post) p = post(p);
     out[i * 3] = p[0]; out[i * 3 + 1] = p[1]; out[i * 3 + 2] = p[2];
+    if (groups) groups[i] = tag;
   }
+  if (groups) out.groups = groups;
   return out;
 }
 
@@ -308,20 +316,23 @@ function net(count) {
   });
   const node = (r) => {
     const L = Math.floor(r() * layers.length), c = nodes[L][Math.floor(r() * layers[L])];
+    tag = L <= 1 ? 0 : L === 2 ? 1 : 2;
     const d = unit(r), rad = 0.075 * (0.85 + r() * 0.3);
     return [c[0] + d[0] * rad, c[1] + d[1] * rad, c[2] + d[2] * rad];
   };
   const edge = (r) => {
     const L = Math.floor(r() * (layers.length - 1));
     const a = nodes[L][Math.floor(r() * layers[L])], b = nodes[L + 1][Math.floor(r() * layers[L + 1])];
+    tag = L === 0 ? 0 : L === layers.length - 2 ? 2 : 1;
     return onSegment(r, a, b, 0.004);
   };
   const pulse = (r) => {
     const p = edge(r);
+    tag = 3;
     const j = inBall(r, 0.03);
     return [p[0] + j[0], p[1] + j[1], p[2] + j[2]];
   };
-  return build(count, 71, weighted([[0.34, node], [0.54, edge], [0.12, pulse]]), (p) => rotate(p, 0.15, 0.62, 0));
+  return build(count, 71, weighted([[0.34, node], [0.54, edge], [0.12, pulse]]), (p) => rotate(p, 0.15, 0.62, 0), true);
 }
 
 /* ------------------------------------------------------ about: the globe -- */
@@ -365,7 +376,8 @@ function stack(count) {
   const W = 2.5, H = 1.6;
   const wins = [0, 1, 2, 3].map((i) => [(i - 1.5) * 0.38, (1.5 - i) * 0.3, (i - 1.5) * 0.75]);
   const frame = (r) => {
-    const o = wins[Math.floor(r() * 4)], e = Math.floor(r() * 5), t = r();
+    const w = Math.floor(r() * 4), o = wins[w], e = Math.floor(r() * 5), t = r();
+    tag = w;
     const pts = [
       [-W / 2 + t * W, H / 2], [-W / 2 + t * W, -H / 2], [-W / 2, -H / 2 + t * H], [W / 2, -H / 2 + t * H], [-W / 2 + t * W, H / 2 - 0.22],
     ][e];
@@ -373,12 +385,13 @@ function stack(count) {
   };
   const lines = (r) => {
     const i = Math.floor(r() * 4), o = wins[i];
+    tag = i;
     const row = Math.floor(r() * 5), len = 0.5 + ((row * 7 + i * 3) % 5) * 0.32;
     const x = -W / 2 + 0.2 + r() * len;
     return [o[0] + x, o[1] + H / 2 - 0.45 - row * 0.22 + gauss(r) * 0.01, o[2]];
   };
-  const dots = (r) => { const o = wins[Math.floor(r() * 4)], k = Math.floor(r() * 3); return [o[0] - W / 2 + 0.14 + k * 0.12 + gauss(r) * 0.012, o[1] + H / 2 - 0.11 + gauss(r) * 0.012, o[2]]; };
-  return build(count, 91, weighted([[0.5, frame], [0.4, lines], [0.1, dots]]), (p) => rotate(p, 0.1, -0.5, 0));
+  const dots = (r) => { const w = Math.floor(r() * 4), o = wins[w]; tag = w; const k = Math.floor(r() * 3); return [o[0] - W / 2 + 0.14 + k * 0.12 + gauss(r) * 0.012, o[1] + H / 2 - 0.11 + gauss(r) * 0.012, o[2]]; };
+  return build(count, 91, weighted([[0.5, frame], [0.4, lines], [0.1, dots]]), (p) => rotate(p, 0.1, -0.5, 0), true);
 }
 
 /* ------------------------------------------------------ contact: envelope -- */

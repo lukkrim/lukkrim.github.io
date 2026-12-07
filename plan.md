@@ -83,6 +83,14 @@ A second version of the site, in the style of a cinematic 3D portfolio: a concre
 - [x] Pool: slow rolling waves, a stronger mirror the flatter you look across it, and glints where waves catch the skylight
 - [x] Performance: concrete uses a cheaper lighting model that looks the same (about a third less GPU per frame), which pays for the above; on a slow machine the reflection refreshes every other frame before the resolution drops
 - [x] Nav jumps morph once: clicking a section (or a project in the Work list) goes straight from the current shape to the destination's, and the camera heads straight there, instead of flicking through every shape scrolled past. Scrolling by hand mid-jump hands control back to the scroll. Work lands on its first project fully formed
+- [x] Click or tap the object: it bursts into chunks and gathers back (the cursor turns into a pointer over it)
+- [x] ← → or J / K step through the Work projects, and through project pages when one is open
+- [x] Research: each cell of the ablation grid lights the part of the net it changes (reweighting: the input side, distillation: the output side)
+- [x] Experience: opening a role brings its window of the stack forward and dims the others (newest role = front window)
+- [x] Tall sections (Research, Experience) hold their shape until their end is on screen, instead of morphing while you read them
+- [x] "Less motion" switch in the bottom bar: no glow or grain, no drifting or swaying, plain morphs, instant jumps. Remembered per browser; on by default when the system asks for reduced motion
+- [x] Returning visitors get a quick fade instead of the counting loader, and a shorter intro
+- [x] Design cleanup: removed the bracketed all-caps labels above sections ("[ about ]" etc.) and swapped middle dots for commas; Education and Community are plain headings now
 
 ## Needs something from me
 
@@ -92,14 +100,7 @@ A second version of the site, in the style of a cinematic 3D portfolio: a concre
 
 ## Ideas
 
-Atrium ideas from the 2026-12-06 brainstorm (not decided yet):
+Atrium ideas from the 2026-12-06 brainstorm still open (the rest are done above):
 
-- Click the object to scatter it into a burst that gathers back
-- Opening an experience role brings its window forward in the stacked-windows shape
-- Research: clicking a cell of the 2×2 grid lights up that part of the net
-- Project detail: short looping clip instead of a still screenshot
-- Arrow keys / J and K to step through projects; Esc already closes the detail view
-- Returning visitors skip the loader
-- "Calm mode" switch in the HUD: no bloom, still particles, for low-end devices and motion sensitivity
-- Design cleanup: fewer bracketed all-caps labels and middle-dot strings; keep them only where they carry information
-- Phones: tilt the phone to move the camera, instead of the cursor drift
+- Project detail: short looping clip instead of a still screenshot (needs a screen recording of each project)
+- Phones: tilt the phone to move the camera, instead of the cursor drift (iPhones ask for motion permission first, so it needs a tap-to-enable)
