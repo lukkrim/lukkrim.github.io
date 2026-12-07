@@ -375,18 +375,21 @@ const waterShader = {
       }
       vec4 uv = vUv;
       uv.xy += ripple * uv.w;
-      // Like real water seen at a low angle, the reflection is smeared
-      // vertically (toward the viewer) and softened a little. A sharp copy of
-      // the half-size mirror turned distant edges (pillars, concrete seams)
-      // into thin horizontal bands that shimmered as the waves moved.
-      float sx = 0.0012 * uv.w, sy = 0.0042 * uv.w;
-      vec4 base = 0.28 * texture2DProj(tDiffuse, uv)
-        + 0.18 * texture2DProj(tDiffuse, uv + vec4(0.0, sy, 0.0, 0.0))
-        + 0.18 * texture2DProj(tDiffuse, uv - vec4(0.0, sy, 0.0, 0.0))
-        + 0.1 * texture2DProj(tDiffuse, uv + vec4(sx, 2.2 * sy, 0.0, 0.0))
-        + 0.1 * texture2DProj(tDiffuse, uv - vec4(sx, 2.2 * sy, 0.0, 0.0))
-        + 0.08 * texture2DProj(tDiffuse, uv + vec4(-sx, 3.4 * sy, 0.0, 0.0))
-        + 0.08 * texture2DProj(tDiffuse, uv - vec4(-sx, 3.4 * sy, 0.0, 0.0));
+      // A glossy reflection, like real pool water with fine ripples: smeared
+      // mostly vertically (toward the viewer) over about 2% of the screen.
+      // A sharp mirror turned edges near the far waterline (the deck lip,
+      // planter boxes in front of the lit pillars) into hard dark lines.
+      float sx = 0.0016 * uv.w, sy = 0.0055 * uv.w;
+      vec4 base = vec4(0.0);
+      float wsum = 0.0;
+      for (int k = -4; k <= 4; k++) {
+        float fk = float(k);
+        float wk = exp(-fk * fk / 8.0);
+        vec4 o = vec4(sx * (mod(fk, 2.0) - 0.5), sy * fk, 0.0, 0.0);
+        base += wk * texture2DProj(tDiffuse, uv + o);
+        wsum += wk;
+      }
+      base /= wsum;
       // more mirror-like the flatter you look across it
       vec3 V = normalize(cameraPosition - vW);
       float fres = 0.5 + 0.45 * pow(1.0 - max(dot(n, V), 0.0), 3.0);
@@ -477,6 +480,17 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   box(7, 0.36, 30, poolW / 2 + 3.5, 0, 2, deckMat); // right
   box(poolW, 0.36, 6, 0, 0, -(poolD / 2 + 3), deckMat); // back
   box(poolW, 0.36, 10, 0, 0, poolD / 2 + 5, deckMat); // front, where we stand
+  // Coping: a slightly lighter stone lip around the pool that overhangs the
+  // water a little. Its top catches the light and the shadow tucks under it,
+  // so the waterline reads as an edge. (Without it, the unlit side of the deck
+  // showed as a hard dark line between the deck and its reflection.)
+  {
+    const cope = concrete(4, 1, 0x9a968f), t = 0.07, w = 0.34, over = 0.06, y = 0.185;
+    box(poolW + 2 * (w - over), t, w, 0, y, -(poolD / 2 + w / 2 - over), cope);
+    box(poolW + 2 * (w - over), t, w, 0, y, poolD / 2 + w / 2 - over, cope);
+    box(w, t, poolD, -(poolW / 2 + w / 2 - over), y, 0, cope);
+    box(w, t, poolD, poolW / 2 + w / 2 - over, y, 0, cope);
+  }
   // steps down into the water, front left
   for (let i = 0; i < 3; i++) box(2.4, 0.12, 0.55, -3.2, 0.12 - i * 0.12, poolD / 2 - 0.3 - i * 0.55, concrete(1, 1, 0x77746e));
 
