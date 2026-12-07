@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildAtrium } from './atrium.js';
 import { buildShapes } from './shapes.js';
 import { createParticles } from './particles.js';
+import { createSky } from './sky.js';
 
 // Film look: vignette, a little grain and a hint of colour fringing at the edges.
 const FilmShader = {
@@ -43,7 +44,7 @@ export const PRESETS = {
   detail: { pos: [1.2, 2.4, 7.6], look: [0, 2.6, 0], shift: 0.1, shiftY: 0 },
 };
 
-export function createStage(canvas, { lite, reduced }) {
+export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -64,6 +65,7 @@ export function createStage(canvas, { lite, reduced }) {
   camera.position.set(0, 1.6, 14);
 
   const atrium = buildAtrium(scene, { lite });
+  const sky = createSky(atrium, scene, renderer, { onLabel: onSkyLabel });
 
   const count = lite ? 11000 : 26000;
   const { shapes, phase } = buildShapes(count);
@@ -210,7 +212,7 @@ export function createStage(canvas, { lite, reduced }) {
     if (introStart >= 0 && intro < 1) intro = Math.min(1, intro + dt / 2.6);
     const ie = 1 - Math.pow(1 - intro, 3);
     particles.uniforms.uIntro.value = reduced ? 1 : ie;
-    atrium.shaft.uStrength.value = 0.42 * ie;
+    sky.update(dt, ie);
 
     // camera eases toward the preset, with a little drift from the pointer
     pointerSmooth.lerp(pointer, Math.min(1, dt * 2.5));

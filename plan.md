@@ -77,6 +77,7 @@ A second version of the site, in the style of a cinematic 3D portfolio: a concre
 - [x] Slower, clearer morphs in Work: each project gets more scroll; the shape breaks into chunks, drifts, then gathers into the next
 - [x] Work text no longer scrambles: it fades out as the shape breaks apart and fades back in with the next project
 - [x] Cursor is now a small light that brightens nearby particles, instead of pushing a big hole through the shape
+- [x] Atrium follows San Diego right now: the skylight and its light shaft change with the real sun (night, blue hour, golden hour, daytime), and rain falls through the skylight onto the pool when it's raining there (Open-Meteo, checked every 15 minutes). The bottom bar says which, e.g. "night, clear". Preview with `?time=sunrise|midday|sunset|dusk|night` and `?weather=clear|cloudy|rain`
 
 ## Needs something from me
 
@@ -88,7 +89,6 @@ A second version of the site, in the style of a cinematic 3D portfolio: a concre
 
 Atrium ideas from the 2026-12-06 brainstorm (not decided yet):
 
-- Atrium follows tonight in San Diego: real sky color through the skylight, rain ripples on the pool when it's raining there (Open-Meteo, no key)
 - Click the object to scatter it into a burst that gathers back
 - Opening an experience role brings its window forward in the stacked-windows shape
 - Research: clicking a cell of the 2×2 grid lights up that part of the net

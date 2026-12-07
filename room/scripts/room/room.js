@@ -1,7 +1,7 @@
 // room.js — the cozy cel-shaded room in the hero. Scroll drives the camera from a wide
 // shot of the room, past the window and the sleeping cat, and finally into the laptop
 // screen, which hands off to the page content. The objects themselves live in ./props/.
-// The light follows the real sun over San Diego (../lib/daylight.js + ./sky-looks.js).
+// The light follows the real sun over San Diego (shared/daylight.js + ./sky-looks.js).
 import * as THREE from 'three';
 import { createKit, Y } from './kit.js';
 import { buildShell } from './props/shell.js';
@@ -20,7 +20,7 @@ import { buildRecordPlayer } from './props/record-player.js';
 import { buildFloorPlant } from './props/floor-plant.js';
 import { buildWhiteboard } from './props/whiteboard.js';
 import { lookAt } from './sky-looks.js';
-import { onSky, skipAhead } from '../lib/daylight.js';
+import { onSky, skipAhead } from '../../../shared/daylight.js';
 
 export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });

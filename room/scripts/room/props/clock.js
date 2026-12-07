@@ -3,7 +3,7 @@
 // moment the sky shows. Click it to hear the real time.
 import * as THREE from 'three';
 import { ROOM, INK } from '../kit.js';
-import { onSky } from '../../lib/daylight.js';
+import { onSky } from '../../../../shared/daylight.js';
 
 const fmt = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23',

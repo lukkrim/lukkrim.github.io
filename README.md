@@ -25,12 +25,14 @@ atrium/
   js/particles.js     the morphing point cloud
   js/shapes.js        one point-cloud shape per section/project
   js/content.js       project data
+  js/sky.js           skylight colour and rain from San Diego's real sun and weather
 room/
   index.html          lofi room page
   styles/             base/, components/, layout/, sections/
   scripts/            room/ (three.js scene + props), audio/, hero/, ...
 shared/
   theme.js            version switch + remembered choice (both pages load it)
+  daylight.js         where the sun is over San Diego right now (both versions use it)
   projects/           project screenshots used by both versions
   og-atrium.jpg       share card shown when the site is linked (rendered from the atrium scene)
 v2/index.html         redirect to /
@@ -45,3 +47,5 @@ python3 -m http.server 5180
 
 Then open http://localhost:5180/ (atrium) or http://localhost:5180/room/.
 Add `?debug` to the atrium URL to expose `window.__stage` for testing.
+Both versions take `?time=sunrise|midday|sunset|dusk|night`; the atrium also takes
+`?weather=clear|cloudy|rain`.

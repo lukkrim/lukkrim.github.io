@@ -2,7 +2,7 @@
 // The background shifts a little with the time of day in San Diego; stars fade by day.
 import { $, reduceMotion } from '../lib/dom.js';
 import { heroProgress } from '../hero/hero.js';
-import { skyNow } from '../lib/daylight.js';
+import { skyNow } from '../../../shared/daylight.js';
 
 // [top, bottom, star brightness] per time of day; night is the original look
 const BACKDROP = {

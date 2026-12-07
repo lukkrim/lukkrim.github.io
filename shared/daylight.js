@@ -1,5 +1,5 @@
 // daylight.js — what time of day it is in San Diego, worked out from the real sun.
-// The room and the page background follow it. Visitors can also skip ahead to other
+// Both versions follow it: the room's light and the atrium's skylight. Visitors can also skip ahead to other
 // moments (clicking the window in the room), and ?time=sunrise|midday|sunset|dusk|night
 // in the URL starts on one, which is handy for checking each look.
 

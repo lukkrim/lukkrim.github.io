@@ -100,6 +100,8 @@ const waterShader = {
     tDiffuse: { value: null },
     textureMatrix: { value: null },
     uTime: { value: 0 },
+    uRain: { value: 0 },
+    uRainColor: { value: null },
   },
   vertexShader: /* glsl */ `
     uniform mat4 textureMatrix;
@@ -117,10 +119,30 @@ const waterShader = {
   fragmentShader: /* glsl */ `
     uniform vec3 color;
     uniform sampler2D tDiffuse;
-    uniform float uTime;
+    uniform float uTime, uRain;
+    uniform vec3 uRainColor;
     varying vec4 vUv;
     varying vec3 vW;
     #include <logdepthbuf_pars_fragment>
+
+    // Rings spreading from raindrops: one drop per grid cell, each on its
+    // own clock. Returns ring brightness at p.
+    float rainRings(vec2 p, float t) {
+      float sum = 0.0;
+      vec2 cell = floor(p * 1.8);
+      for (int i = -1; i <= 1; i++) {
+        for (int j = -1; j <= 1; j++) {
+          vec2 c = cell + vec2(float(i), float(j));
+          float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+          vec2 center = (c + vec2(fract(h * 13.7), fract(h * 71.3))) / 1.8;
+          float ph = fract(t * (0.7 + 0.5 * h) + h * 7.0);
+          float d = length(p - center);
+          sum += (1.0 - ph) * smoothstep(0.03, 0.0, abs(d - ph * 0.5));
+        }
+      }
+      return sum;
+    }
+
     void main() {
       #include <logdepthbuf_fragment>
       vec2 w = vW.xz;
@@ -128,10 +150,17 @@ const waterShader = {
         sin(w.x * 3.1 + uTime * 0.9) + sin(w.y * 4.3 - uTime * 0.7 + w.x),
         cos(w.y * 3.7 + uTime * 0.8) + sin(w.x * 2.3 + uTime * 0.6)
       ) * 0.006;
+      // rain only falls through the skylight, so ripples stay under it
+      float rings = 0.0;
+      if (uRain > 0.001) {
+        float under = smoothstep(2.6, 1.3, length(w));
+        rings = rainRings(w, uTime) * under * uRain;
+        ripple += vec2(dFdx(rings), dFdy(rings)) * 0.6;
+      }
       vec4 uv = vUv;
       uv.xy += ripple * uv.w;
       vec4 base = texture2DProj(tDiffuse, uv);
-      gl_FragColor = vec4(color + base.rgb * 0.55, 1.0);
+      gl_FragColor = vec4(color + base.rgb * 0.55 + uRainColor * rings * 0.4, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }
@@ -182,6 +211,8 @@ export function buildAtrium(scene, { lite = false } = {}) {
     water.rotation.x = -Math.PI / 2;
     scene.add(water);
     const u = water.material.uniforms;
+    u.uRainColor.value = new THREE.Color(0.6, 0.7, 0.95);
+    group.water = u;
     const prev = group.update;
     group.update = (t) => { prev(t); u.uTime.value = t; };
   }
@@ -220,7 +251,7 @@ export function buildAtrium(scene, { lite = false } = {}) {
   // coffered beams under the roof
   for (let z = -8; z <= 8; z += 2.6) if (Math.abs(z) > 2.2) box(22, 0.5, 0.35, 0, roofY - 0.6, z, concrete(4, 1, 0x56534f));
   // the sky through the opening
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(hole, hole), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.65, 0.85).multiplyScalar(1.6), fog: false }));
+  const sky = group.sky = new THREE.Mesh(new THREE.PlaneGeometry(hole, hole), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.65, 0.85).multiplyScalar(1.6), fog: false }));
   sky.rotation.x = Math.PI / 2;
   sky.position.set(0, roofY + 0.6, 0);
   scene.add(sky);
@@ -256,7 +287,8 @@ export function buildAtrium(scene, { lite = false } = {}) {
   scene.add(moteCloud);
 
   /* lights */
-  scene.add(new THREE.HemisphereLight(0x4a5a80, 0x120f0a, 1.1));
+  const hemi = new THREE.HemisphereLight(0x4a5a80, 0x120f0a, 1.1);
+  scene.add(hemi);
   const fill = new THREE.DirectionalLight(0x8fa4d6, 0.35);
   fill.position.set(2, 10, 8);
   scene.add(fill);
@@ -266,9 +298,11 @@ export function buildAtrium(scene, { lite = false } = {}) {
   scene.add(moon, moon.target);
 
   const warm = 0xffa75e;
+  const uplightList = [], washes = [];
   const uplights = lite ? [[-4.6, -9.4], [4.6, -9.4]] : [[-8.2, -9.4], [-4.6, -9.4], [4.6, -9.4], [8.2, -9.4], [-10.4, -1], [10.4, -1]];
   for (const [x, z] of uplights) {
     const s = new THREE.SpotLight(warm, 140, 14, 0.5, 0.8, 1.7);
+    uplightList.push(s);
     const inward = z < -9 ? 0.95 : 0;
     const side = x < -10 ? 0.75 : x > 10 ? -0.75 : 0;
     s.position.set(x + side, 0.4, z + inward);
@@ -282,6 +316,7 @@ export function buildAtrium(scene, { lite = false } = {}) {
     wash.scale.set(1.8, 5.5, 1);
     wash.position.set(x + side * 1.05, 2.6, z + inward * 1.05);
     scene.add(wash);
+    washes.push(wash);
   }
   // a low warm light on the left steps
   const stepLight = new THREE.PointLight(warm, 8, 6, 2);
@@ -344,5 +379,49 @@ export function buildAtrium(scene, { lite = false } = {}) {
     }
     moteGeo.attributes.position.needsUpdate = true;
   };
+  /* rain falling through the skylight (only when it rains in San Diego) */
+  const dropCount = lite ? 260 : 650;
+  const dropPos = new Float32Array(dropCount * 6);
+  const dropSpeed = new Float32Array(dropCount);
+  const dr = mulberry32(23);
+  const placeDrop = (i, y) => {
+    const a = dr() * Math.PI * 2, rad = Math.sqrt(dr()) * hole * 0.62;
+    const x = Math.cos(a) * rad, z = Math.sin(a) * rad, len = 0.25 + dr() * 0.25;
+    dropPos.set([x, y, z, x + 0.03, y + len, z], i * 6);
+    dropSpeed[i] = 7 + dr() * 4;
+  };
+  for (let i = 0; i < dropCount; i++) placeDrop(i, dr() * roofY);
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
+  const rainMat = new THREE.LineBasicMaterial({ color: 0x9fb4e0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const rain = new THREE.LineSegments(rainGeo, rainMat);
+  rain.frustumCulled = false;
+  rain.visible = false;
+  scene.add(rain);
+  let rainTarget = 0, rainNow = 0, lastT = 0;
+  group.setRain = (v) => { rainTarget = v; };
+
+  const baseUpdate = group.update;
+  group.update = (t) => {
+    baseUpdate(t);
+    const dt = Math.min(0.05, Math.max(0, t - lastT));
+    lastT = t;
+    rainNow += (rainTarget - rainNow) * Math.min(1, dt * 1.2);
+    rainMat.opacity = rainNow * 0.32;
+    rain.visible = rainNow > 0.01;
+    moteMat.opacity = 0.55 * (1 - 0.8 * rainNow);
+    if (group.water) group.water.uRain.value = rainNow;
+    if (!rain.visible) return;
+    for (let i = 0; i < dropCount; i++) {
+      const fall = dropSpeed[i] * dt, k = i * 6;
+      dropPos[k + 1] -= fall;
+      dropPos[k + 4] -= fall;
+      if (dropPos[k + 4] < 0.05) placeDrop(i, roofY + dr() * 2);
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+  };
+
+  // handles the sky code (sky.js) adjusts for time of day and weather
+  group.lights = { hemi, fill, moon, stepLight, uplights: uplightList, washes, rain: rainMat };
   return group;
 }

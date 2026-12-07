@@ -105,7 +105,7 @@ let stage = null;
 async function loadStage() {
   try {
     const { createStage } = await import('./stage.js');
-    stage = createStage($('#gl'), { lite, reduced });
+    stage = createStage($('#gl'), { lite, reduced, onSkyLabel: (t) => { $('#skyWord').textContent = t; } });
   } catch (err) {
     console.warn('3D scene unavailable', err);
     stage = null;

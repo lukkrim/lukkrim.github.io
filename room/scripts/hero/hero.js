@@ -4,7 +4,7 @@
 import { $, $$, reduceMotion, finePointer, clamp01 } from '../lib/dom.js';
 import { isBooted } from '../intro/boot.js';
 import { showBubble } from '../ui/bubble.js';
-import { onSky } from '../lib/daylight.js';
+import { onSky } from '../../../shared/daylight.js';
 
 const hero = $('#hero');
 
