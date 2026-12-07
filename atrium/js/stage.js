@@ -120,6 +120,7 @@ export function createStage(canvas, { lite, reduced }) {
   // shapes rest fully formed.
   let stops = [];
   let smoothY = window.scrollY;
+  let glideY = window.scrollY;
   let scrubWanted = true;
 
   function scrubState(y) {
@@ -139,9 +140,13 @@ export function createStage(canvas, { lite, reduced }) {
   }
 
   function driveMorph(dt) {
-    // ease the scroll position a little so wheel steps don't look choppy
-    smoothY += (window.scrollY - smoothY) * Math.min(1, dt * 4);
-    if (Math.abs(window.scrollY - smoothY) < 0.5) smoothY = window.scrollY;
+    // Glide toward the scroll position in two stages: wheel notches arrive
+    // as jumps, and a double ease turns them into one smooth motion with no
+    // sudden starts or stops.
+    const k = Math.min(1, dt * 5);
+    glideY += (window.scrollY - glideY) * k;
+    smoothY += (glideY - smoothY) * k;
+    if (Math.abs(window.scrollY - smoothY) < 0.5 && Math.abs(window.scrollY - glideY) < 0.5) smoothY = glideY = window.scrollY;
     if (!scrubWanted) return;
     const st = scrubState(smoothY);
     if (!st) return;
@@ -264,7 +269,7 @@ export function createStage(canvas, { lite, reduced }) {
     setShape(name, tint) { scrubWanted = false; particles.setShape(name, tint); },
     resumeScrub() { scrubWanted = true; },
     setStops(list) { stops = list; },
-    syncScroll() { smoothY = window.scrollY; },
+    syncScroll() { smoothY = glideY = window.scrollY; },
     project,
     set onFrame(fn) { onFrame = fn; },
     // fast-forward for screenshots in a throttled tab (?debug only)

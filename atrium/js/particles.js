@@ -29,16 +29,19 @@ const vert = /* glsl */ `
     float s = uSwirl;
     float eOut = smoothstep(0.0, 0.42, p) * s;
     float eIn = (1.0 - smoothstep(0.58, 1.0, p)) * s;
-    float w = smoothstep(mix(0.0, 0.42, s), mix(1.0, 0.58, s), p);
+    float w = smoothstep(mix(0.0, 0.3, s), mix(1.0, 0.7, s), p);
     vec3 pOut = position + shard(position, aRand.x * 91.7) * eOut;
     vec3 pIn = aTo + shard(aTo, aRand.z * 57.3) * eIn;
     vec3 q = mix(pOut, pIn, w);
     float scatter = mix(eOut, eIn, w);
-    float ang = scatter * (0.8 + 0.5 * aRand.y);
-    q.xz = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * q.xz;
-    q.y += scatter * 0.25;
-
     float ph = aRand.z * 6.2831;
+    // while scattered the pieces keep drifting on their own, so the cloud
+    // stays alive between scroll steps
+    float ang = scatter * (0.8 + 0.5 * aRand.y + 0.35 * sin(uTime * 0.25 + ph));
+    q.xz = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * q.xz;
+    q.y += scatter * (0.25 + 0.12 * sin(uTime * 0.6 + ph * 1.7));
+    q += scatter * 0.1 * vec3(sin(uTime * 0.5 + ph), sin(uTime * 0.43 + ph * 2.1), cos(uTime * 0.47 + ph));
+
     q += 0.022 * vec3(sin(uTime * 0.7 + ph), cos(uTime * 0.9 + ph * 1.3), sin(uTime * 0.6 + ph * 0.7));
 
     // intro: particles start as a loose cloud and gather
@@ -128,7 +131,7 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
   // how far particle i has swapped from `from` to `to` at morph m (matches the shader's w)
   function swapAt(m, i) {
     const p = Math.min(1, Math.max(0, m * 1.3 - delays[i] * 0.3));
-    const lo = reduced ? 0 : 0.42, hi = reduced ? 1 : 0.58;
+    const lo = reduced ? 0 : 0.3, hi = reduced ? 1 : 0.7;
     return smooth(Math.min(1, Math.max(0, (p - lo) / (hi - lo))));
   }
 
