@@ -85,7 +85,7 @@ A second version of the site, in the style of a cinematic 3D portfolio: a concre
 - [x] Nav jumps morph once: clicking a section (or a project in the Work list) goes straight from the current shape to the destination's, and the camera heads straight there, instead of flicking through every shape scrolled past. Scrolling by hand mid-jump hands control back to the scroll. Work lands on its first project fully formed
 - [x] Click or tap the object: it blows outward in spinning chunks across most of the screen and gathers back over about a second and a half (the cursor turns into a pointer over it)
 - [x] Each click also sends a ripple across the pool from the plinth, like a stone dropped in water: a few rings that spread apart and fade, bending the reflections. Quick clicks stack (up to six ripples at once) instead of restarting
-- [x] Double-clicking empty space (or the object) no longer selects nearby text; a double click only selects when it lands on the words
+- [x] Double-clicking empty space (or the object) no longer selects nearby text; a double click only selects when it lands on the words. Same in the room (shared/select-guard.js, loaded by both)
 - [x] ← → or J / K step through the Work projects, and through project pages when one is open
 - [x] Research: each cell of the ablation grid lights the part of the net it changes (reweighting: the input side, distillation: the output side)
 - [x] Experience: opening a role brings its window of the stack forward and dims the others (newest role = front window)
