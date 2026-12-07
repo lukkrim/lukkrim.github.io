@@ -116,7 +116,7 @@ export function createSky(atrium, scene, renderer, { onLabel } = {}) {
     }
     for (const u of L.uplights) u.intensity = 140 * now.lamps;
     for (const w of L.washes) w.material.opacity = 0.32 * now.lamps;
-    L.stepLight.intensity = 8 * now.lamps;
+    L.stepLight.intensity = 22 * now.lamps;
     L.rain.color.copy(now.shaft).lerp(new THREE.Color(0.7, 0.78, 0.95), 0.5);
     atrium.sky.material.color.copy(now.sky);
     atrium.shaft.uColor.value.copy(now.shaft);

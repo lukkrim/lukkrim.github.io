@@ -422,6 +422,34 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   // steps down into the water, front left
   for (let i = 0; i < 3; i++) box(2.4, 0.12, 0.55, -3.2, 0.12 - i * 0.12, poolD / 2 - 0.3 - i * 0.55, concrete(1, 1, 0x77746e));
 
+  /* Foreground terraces: broad steps climbing from the deck toward the side
+     walls, planted on top, with small warm lights set into the risers. They
+     rise into the bottom corners of the frame, so the eye has a near layer
+     and a familiar size (a step) to measure the courtyard by. */
+  const stepMat = concrete(2, 1, 0x7a7771);
+  const riserLights = [];
+  const terrace = (side, steps, x0, z0, z1) => {
+    const wallX = side * 10.9;
+    for (let i = 0; i < steps; i++) {
+      const edge = side * (x0 + 0.62 * i); // this step's front edge
+      const top = 0.18 + 0.3 * (i + 1);
+      const w = Math.abs(wallX - edge);
+      box(w, top, z1 - z0, (edge + wallX) / 2, top / 2, (z0 + z1) / 2, stepMat);
+      // two recessed lamps in this step's riser
+      for (const z of [z0 + (z1 - z0) * 0.3, z0 + (z1 - z0) * 0.72]) riserLights.push([edge - side * 0.006, top - 0.17, z]); // just proud of the riser
+    }
+  };
+  // they start right at the pool's side edges and climb toward the walls
+  terrace(-1, 4, 5.3, -2.6, 4.4);
+  terrace(1, 3, 5.3, -2.6, 4.4);
+  {
+    const lampGeo = new THREE.PlaneGeometry(0.2, 0.05);
+    const lamps = new THREE.InstancedMesh(lampGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.15, 0.76, 0.42), side: THREE.DoubleSide }), riserLights.length);
+    const lm = new THREE.Matrix4(), rot = new THREE.Matrix4().makeRotationY(Math.PI / 2);
+    riserLights.forEach(([x, y, z], i) => { lm.makeTranslation(x, y, z).multiply(rot); lamps.setMatrixAt(i, lm); });
+    scene.add(lamps);
+  }
+
   /* walls. The back wall has a tall opening in the left bay and a high
      window in the right bay, so the far courtyard shows through: layers of
      depth instead of one flat wall. */
@@ -655,22 +683,23 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     uplightList.push(s);
     const inward = z < -9 ? 0.95 : 0;
     const side = x < -10 ? 0.75 : x > 10 ? -0.75 : 0;
-    s.position.set(x + side, 0.4, z + inward);
+    const lift = Math.abs(x) > 10 && z > -2.6 && z < 4.4 ? (x < 0 ? 1.38 : 1.08) : 0; // on a terrace
+    s.position.set(x + side, 0.4 + lift, z + inward);
     s.target.position.set(x + side * 0.6, 8, z + inward * 0.4);
     scene.add(s, s.target);
     // fixture + glow on the wall
     const fix = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.08, 0.2), new THREE.MeshBasicMaterial({ color: 0xffc58a }));
-    fix.position.set(x + side, 0.22, z + inward);
+    fix.position.set(x + side, 0.22 + lift, z + inward);
     scene.add(fix);
     const wash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xff9a4a, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending }));
     wash.scale.set(1.8, 5.5, 1);
-    wash.position.set(x + side * 1.05, 2.6, z + inward * 1.05);
+    wash.position.set(x + side * 1.05, 2.6 + lift, z + inward * 1.05);
     scene.add(wash);
     washes.push(wash);
   }
   // a low warm light on the left steps
-  const stepLight = new THREE.PointLight(warm, 8, 6, 2);
-  stepLight.position.set(-3.2, 0.6, 3.6);
+  const stepLight = new THREE.PointLight(warm, 22, 7, 2);
+  stepLight.position.set(-5.9, 0.9, 2.2); // the warm pool of light by the left terrace
   scene.add(stepLight);
 
   /* plants: clumps of stalks, each ending in a folded leaf, in the planters
@@ -706,13 +735,15 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
 
   const clusters = [
     // [x, y, z, spread, plants]
-    [-7.4, 0.2, -6.6, 1.5, 6], [7.4, 0.2, -6.6, 1.5, 6], [-7.2, 0.2, 4.8, 1.3, 5], [7.4, 0.2, 4.2, 1.4, 5],
+    [-7.4, 0.2, -6.6, 1.5, 6], [7.4, 0.2, -6.6, 1.5, 6],
+    // beds on top of the front terraces (a sixth entry: a planter, not a ledge)
+    [-8.9, 1.38, 1.0, 1.6, 7, true], [8.9, 1.08, 1.0, 1.4, 5, true],
     [-6.4, 4.9, -8.6, 2.2, 7], [6.4, 4.9, -8.6, 2.2, 7], [-2.8, 0.2, -6.2, 1.1, 4], [3.0, 0.2, -6.2, 0.9, 3],
   ];
   const lr = mulberry32(17);
   const plants = [];
-  for (const [x, y, z, spread, n] of clusters) {
-    const high = y > 1;
+  for (const [x, y, z, spread, n, bed] of clusters) {
+    const high = y > 1 && !bed;
     if (!high) box(spread * 2.1, 0.6, spread * 1.2, x, y + 0.3, z, concrete(1, 1, 0x7a7771));
     for (let i = 0; i < n; i++) {
       const a = lr() * Math.PI * 2, rr = Math.sqrt(lr()) * spread * 0.8;

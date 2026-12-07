@@ -101,7 +101,7 @@ Compared side by side with the reference portfolio reel (instagram.com/reel/DgmT
 Phase A, in code (cheap to run):
 - [x] Open the back wall into an opening with a far, hazy building and a few lit windows behind it (a tall bay on the left, a high window on the right, a slab in between)
 - [x] A heavy concrete canopy hanging over the object, open in the middle: a square steel collar (channel sections, rounded edges, bolts, hung on steel rods) with a soft square shaft of light below it. Two tinted glass panes close the opening and soften the light; when it rains in San Diego they swing open like gull wings and the rain falls through onto the pool
-- [ ] Steps down to the pool in front, and wall slabs stepping back at different depths
+- [x] Steps down to the pool in front, and wall slabs stepping back at different depths: stepped terraces climb from both sides of the pool to the side walls, planted on top, with a warm lamp in each riser (the moon label moved up and the side gradients got a little deeper so text stays readable over them)
 - [x] One cool key light from above-left raking down the walls (with shadows drawn once), soft shafts of moonlight in the haze, and fog that's thicker near the ground with far things fading bluer
 - [x] Dust specks only inside light beams, not across the whole screen
 - [x] Camera slightly lower, tilted up and a little wider, so the height shows
