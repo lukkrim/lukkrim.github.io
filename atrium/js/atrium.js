@@ -181,6 +181,13 @@ const beamFrag = /* glsl */ `
 
 /* ------------------------------------------------------- reflecting pool -- */
 
+// Click ripples on the pool: up to this many at once (each click adds one)
+const MAX_RIPPLES = 6;
+const rippleVals = Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector2());
+const rippleAge = new Array(MAX_RIPPLES).fill(-1);
+// distance between the rings of one ripple: they spread apart as it travels
+const RIPPLE_GAP = 'float rippleGap(float r) { return 0.2 + 0.07 * r; }';
+
 const waterShader = {
   uniforms: {
     color: { value: null },
@@ -191,6 +198,7 @@ const waterShader = {
     uRainColor: { value: null },
     uWave: { value: 1 },
     uGlint: { value: null },
+    uRings: { value: null }, // click ripples: x radius, y strength (up to MAX_RIPPLES at once)
   },
   vertexShader: /* glsl */ `
     uniform mat4 textureMatrix;
@@ -210,9 +218,11 @@ const waterShader = {
     uniform sampler2D tDiffuse;
     uniform float uTime, uRain, uWave;
     uniform vec3 uRainColor, uGlint;
+    uniform vec2 uRings[${MAX_RIPPLES}];
     varying vec4 vUv;
     varying vec3 vW;
     #include <logdepthbuf_pars_fragment>
+    ${RIPPLE_GAP}
 
     // Rings spreading from raindrops: one drop per grid cell, each on its
     // own clock. Returns ring brightness at p.
@@ -243,6 +253,18 @@ const waterShader = {
       d = vec2(-0.45, 0.89); ph = dot(w, d) * 1.7 - t * 0.70; slope += d * cos(ph) * 0.028;
       d = vec2(0.97, -0.24); ph = dot(w, d) * 3.3 - t * 1.05; slope += d * cos(ph) * 0.016;
       d = vec2(-0.71, -0.71); ph = dot(w, d) * 5.9 - t * 1.40; slope += d * cos(ph) * 0.009;
+      // click ripples, like stones dropped by the plinth: each is a short
+      // wave train whose rings spread apart as it travels; overlapping
+      // ripples simply add up
+      float rr = length(w);
+      vec2 radial = w / max(rr, 1e-3);
+      for (int i = 0; i < ${MAX_RIPPLES}; i++) {
+        vec2 rg = uRings[i];
+        if (rg.y < 0.001) continue;
+        float dd = rr - rg.x, gap = rippleGap(rg.x);
+        float prof = exp(-dd * dd / (gap * gap * 1.6)) * sin(dd * 6.2832 / gap);
+        slope += radial * prof * 0.16 * rg.y;
+      }
       vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
       vec2 ripple = n.xz * 0.16;
       // rain only falls through the skylight, so ripples stay under it
@@ -328,6 +350,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     const u = water.material.uniforms;
     u.uRainColor.value = new THREE.Color(0.6, 0.7, 0.95);
     u.uGlint.value = new THREE.Color();
+    u.uRings.value = rippleVals;
     u.uWave.value = reduced ? 0 : 1;
     group.water = u;
     const prev = group.update;
@@ -650,6 +673,69 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
       if (dropPos[k + 4] < 0.05) placeDrop(i, roofY + dr() * 2);
     }
     rainGeo.attributes.position.needsUpdate = true;
+  };
+
+  /* rings of light that run across the pool when the object is clicked;
+     each click adds a ripple and the earlier ones keep spreading */
+  const ringU = { uRings: { value: rippleVals }, uColor: { value: new THREE.Color(0.7, 0.8, 1.0) } };
+  const ring = new THREE.Mesh(
+    new THREE.PlaneGeometry(poolW, poolD),
+    new THREE.ShaderMaterial({
+      uniforms: ringU,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        uniform vec2 uRings[${MAX_RIPPLES}]; uniform vec3 uColor; varying vec2 vP;
+        ${RIPPLE_GAP}
+        void main() {
+          float r = length(vP), a = 0.0;
+          for (int i = 0; i < ${MAX_RIPPLES}; i++) {
+            vec2 rg = uRings[i];
+            if (rg.y < 0.001) continue;
+            float d = r - rg.x, g = rippleGap(rg.x), w = 0.004 + 0.002 * rg.x;
+            // a bright leading ring with fainter ones behind it
+            float b = exp(-d * d / w) + 0.5 * exp(-(d + g) * (d + g) / (w * 1.4)) + 0.22 * exp(-(d + 2.0 * g) * (d + 2.0 * g) / (w * 1.8));
+            a += b * rg.y;
+          }
+          vec2 e = abs(vP) / vec2(${(poolW / 2).toFixed(1)}, ${(poolD / 2).toFixed(1)});
+          a *= smoothstep(1.0, 0.8, max(e.x, e.y)) * 0.7;
+          gl_FragColor = vec4(uColor * min(a, 1.4), 1.0);
+        }`,
+    }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.02;
+  ring.visible = false;
+  ring.renderOrder = 2;
+  scene.add(ring);
+  let ringLast = 0;
+  const RING_LIFE = 3.0;
+  group.ripple = (color) => {
+    if (color) ringU.uColor.value.copy(color);
+    // a free slot, or else the oldest ripple makes way
+    let slot = rippleAge.findIndex((a) => a < 0);
+    if (slot < 0) slot = rippleAge.indexOf(Math.max(...rippleAge));
+    rippleAge[slot] = 0;
+  };
+  const ringPrev = group.update;
+  group.update = (t) => {
+    ringPrev(t);
+    const dt = Math.min(0.05, Math.max(0, t - ringLast));
+    ringLast = t;
+    let any = false;
+    for (let i = 0; i < MAX_RIPPLES; i++) {
+      if (rippleAge[i] < 0) continue;
+      rippleAge[i] += dt;
+      const k = rippleAge[i] / RING_LIFE;
+      if (k >= 1) { rippleAge[i] = -1; rippleVals[i].set(0, 0); continue; }
+      // near-steady speed that eases off a little; fades as it spreads
+      const r = 0.9 + 4.0 * (1 - Math.pow(1 - k, 1.5));
+      rippleVals[i].set(r, Math.pow(1 - k, 1.5) * Math.min(1, rippleAge[i] / 0.08));
+      any = true;
+    }
+    ring.visible = any;
   };
 
   // handles the sky code (sky.js) adjusts for time of day and weather

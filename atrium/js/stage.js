@@ -229,6 +229,7 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     if (calm || intro < 1) return;
     burstFrom = particles.uniforms.uBurst.value;
     burstT = 0;
+    if (atrium.ripple) atrium.ripple(particles.uniforms.uColor.value);
   }
   function setCalm(on) {
     calm = on;

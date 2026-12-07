@@ -394,6 +394,39 @@ document.addEventListener('click', (e) => {
   if (!stage || detailIndex >= 0 || !finished || e.target.closest(ownClicks)) return;
   if (stage.overObject(e.clientX, e.clientY)) stage.burst();
 });
+// Pressing on the object isn't pressing on the page: without this, a double
+// click (or a drag) there selects the nearest words of the text around it.
+document.addEventListener('mousedown', (e) => {
+  if (!stage || detailIndex >= 0 || !finished || e.button !== 0 || e.target.closest(ownClicks)) return;
+  if (stage.overObject(e.clientX, e.clientY)) e.preventDefault();
+});
+// A double (or triple) click only selects words when it lands on the words
+// themselves. On empty space the browser would otherwise grab the nearest
+// word of whatever block is underneath.
+function overText(x, y) {
+  let node, off;
+  const pos = document.caretPositionFromPoint?.(x, y);
+  if (pos) { node = pos.offsetNode; off = pos.offset; } else {
+    const r = document.caretRangeFromPoint?.(x, y);
+    if (!r) return true; // can't tell: leave the browser alone
+    node = r.startContainer; off = r.startOffset;
+  }
+  if (!node || node.nodeType !== Node.TEXT_NODE) return false;
+  const range = document.createRange();
+  for (const o of [off, off - 1]) {
+    if (o < 0 || o >= node.length) continue;
+    range.setStart(node, o);
+    range.setEnd(node, o + 1);
+    for (const b of range.getClientRects()) {
+      if (x >= b.left - 1 && x <= b.right + 1 && y >= b.top && y <= b.bottom) return true;
+    }
+  }
+  return false;
+}
+document.addEventListener('mousedown', (e) => {
+  if (e.detail < 2 || e.button !== 0 || e.target.closest('input, textarea, select, [contenteditable]')) return;
+  if (!overText(e.clientX, e.clientY)) e.preventDefault();
+});
 let hoverQueued = false, hoverEvt = null;
 window.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
