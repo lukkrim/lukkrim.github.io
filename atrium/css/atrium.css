@@ -291,7 +291,13 @@ body.detail-open .callout-line { opacity: 0; }
   .grid2 > span { padding: 8px; }
   .two-col { grid-template-columns: 1fr; gap: 10px; }
   .role__when { grid-column: 1; grid-row: auto; }
-  .detail { grid-template-columns: 1fr; overflow-y: auto; align-items: start; background: rgba(3, 4, 7, 0.92); gap: 24px; }
+  /* one column: text, then the screenshot, then "Next project" at the very end */
+  .detail { display: flex; flex-direction: column; align-items: stretch; overflow-y: auto; background: rgba(3, 4, 7, 0.92); gap: 0; }
+  .detail__text { display: contents; }
+  .detail__text > * { flex: none; }
+  .detail__text > .link { align-self: flex-start; }
+  .detail__shot { order: 1; margin: 32px 0 0; }
+  .next { order: 2; margin-top: 32px; }
   .shot__frame { transform: none; animation: none; }
   .facts { grid-template-columns: 90px 1fr; }
 }
