@@ -55,9 +55,9 @@ The page is about 8,600px tall on desktop and 12,700px on a phone.
 - [ ] Shrink the music player to a small pill until someone presses play (it covers text on laptop screens)
 - [ ] Let returning visitors skip the boot screen (it only remembers within one browser session now)
 
-## v2: dark atrium version (lukkrim.github.io/v2)
+## Atrium version (now the front page)
 
-A second version of the site in `v2/`, in the style of a cinematic 3D portfolio: a concrete atrium with a reflecting pool and a skylight, and a glowing particle object that re-forms for each section. The original room site stays as it is.
+A second version of the site, in the style of a cinematic 3D portfolio: a concrete atrium with a reflecting pool and a skylight, and a glowing particle object that re-forms for each section. It is the default at lukkrim.github.io; the lofi room lives at lukkrim.github.io/room. See README.md for the folder layout.
 
 - [x] Atrium scene built in code (concrete, pool reflections, light shaft, uplights, plants), bloom and film grain
 - [x] Particle shapes: tonight's real moon phase, swing, paper plane, record + equalizer, flame over map contours, bicycle, neural net, globe with China → Brooklyn → San Diego arcs, stacked windows, envelope
@@ -66,7 +66,8 @@ A second version of the site in `v2/`, in the style of a cinematic 3D portfolio:
 - [x] Research, about, experience (expandable roles), education, community, contact (click to copy email)
 - [x] Phone layout and a lighter scene on phones and slower machines; reduced-motion support
 - [x] Push to the live site
-- [ ] Link to v2 from the original site
+- [x] Atrium / room switch in both versions (top bar in the atrium, sticker in the room plus the room's links window); the choice is remembered per browser
+- [x] Atrium is the default page; the room moved to /room; old /v2 links forward to the front page
 
 ## Needs something from me
 
