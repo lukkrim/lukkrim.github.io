@@ -55,6 +55,19 @@ The page is about 8,600px tall on desktop and 12,700px on a phone.
 - [ ] Shrink the music player to a small pill until someone presses play (it covers text on laptop screens)
 - [ ] Let returning visitors skip the boot screen (it only remembers within one browser session now)
 
+## v2: dark atrium version (lukkrim.github.io/v2)
+
+A second version of the site in `v2/`, in the style of a cinematic 3D portfolio: a concrete atrium with a reflecting pool and a skylight, and a glowing particle object that re-forms for each section. The original room site stays as it is.
+
+- [x] Atrium scene built in code (concrete, pool reflections, light shaft, uplights, plants), bloom and film grain
+- [x] Particle shapes: tonight's real moon phase, swing, paper plane, record + equalizer, flame over map contours, bicycle, neural net, globe with China → Brooklyn → San Diego arcs, stacked windows, envelope
+- [x] HUD: section nav, San Diego clock, callout line from the object to the project title
+- [x] Work index: scroll or click through the five projects; project detail view with screenshot, links and next project (`#work/<id>` links open it)
+- [x] Research, about, experience (expandable roles), education, community, contact (click to copy email)
+- [x] Phone layout and a lighter scene on phones and slower machines; reduced-motion support
+- [x] Push to the live site
+- [ ] Link to v2 from the original site
+
 ## Needs something from me
 
 - [ ] Résumé PDF, for a download link in Contact (no phone number on it)

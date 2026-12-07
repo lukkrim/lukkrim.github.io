@@ -1,0 +1,317 @@
+// Wires the page to the scene: which section is on screen decides the
+// camera move and the particle shape; the HUD, callout and detail view
+// live here too.
+import { projects, sectionShapes } from './content.js';
+import { moonPhase } from './shapes.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lite = matchMedia('(pointer: coarse)').matches || window.innerWidth < 760 || (navigator.hardwareConcurrency || 8) <= 4;
+
+/* ------------------------------------------------------------ scramble -- */
+
+const GLYPHS = '!<>-_\\/[]{}=+*^?#01';
+function scramble(el, text) {
+  if (reduced || !el) { if (el) el.textContent = text; return; }
+  const from = el.textContent;
+  const len = Math.max(from.length, text.length);
+  const queue = Array.from({ length: len }, (_, i) => ({ to: text[i] || '', start: Math.floor(Math.random() * 12), end: 12 + Math.floor(Math.random() * 18) }));
+  let frame = 0;
+  cancelAnimationFrame(el._scr);
+  const tick = () => {
+    let out = '', done = 0;
+    for (const q of queue) {
+      if (frame >= q.end) { out += q.to; done++; } else if (frame >= q.start) out += q.to === ' ' ? ' ' : GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+      else out += '';
+    }
+    el.textContent = out;
+    if (done < queue.length) { frame++; el._scr = requestAnimationFrame(tick); }
+  };
+  tick();
+}
+
+/* ---------------------------------------------------------------- moon -- */
+
+const phase = moonPhase();
+$('#moonName').textContent = phase.name;
+$('#moonLit').textContent = `${Math.round(phase.lit * 100)}% lit · drawn from tonight's real phase`;
+$('#footMoon').textContent = `tonight: ${phase.name.toLowerCase()}, ${Math.round(phase.lit * 100)}% lit`;
+
+/* --------------------------------------------------------------- clock -- */
+
+const clockEl = $('#clock');
+const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+const tickClock = () => { clockEl.textContent = fmt.format(new Date()); };
+tickClock();
+setInterval(tickClock, 1000);
+
+/* ------------------------------------------------------------ project list -- */
+
+const list = $('#projectList');
+let lastGroup = '';
+projects.forEach((p, i) => {
+  if (p.group !== lastGroup) {
+    const g = document.createElement('li');
+    g.className = 'grp';
+    g.textContent = p.group;
+    g.setAttribute('aria-hidden', 'true');
+    list.append(g);
+    lastGroup = p.group;
+  }
+  const li = document.createElement('li');
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = p.short || p.name;
+  b.dataset.i = i;
+  b.addEventListener('click', () => {
+    if (current === 'work' && workIndex === i) openDetail(i);
+    else scrollToProject(i);
+  });
+  li.append(b);
+  list.append(li);
+});
+const listButtons = $$('#projectList button');
+
+const work = $('#work');
+function scrollToProject(i) {
+  const top = work.offsetTop + ((i + 0.5) / projects.length) * (work.offsetHeight - window.innerHeight);
+  window.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' });
+}
+
+/* -------------------------------------------------------------- stage -- */
+
+let stage = null;
+async function loadStage() {
+  try {
+    const { createStage } = await import('./stage.js');
+    stage = createStage($('#gl'), { lite, reduced });
+  } catch (err) {
+    console.warn('3D scene unavailable', err);
+    stage = null;
+  }
+  if (!stage) document.body.classList.add('no-gl');
+  if (stage && location.search.includes('debug')) window.__stage = stage;
+  return stage;
+}
+
+/* ------------------------------------------------------- active section -- */
+
+const sections = $$('[data-section]');
+const navLinks = $$('.nav a[data-nav]');
+let current = '';
+let workIndex = -1;
+let detailIndex = -1;
+const hudCount = $('#hudCount');
+
+function setWorkIndex(i) {
+  if (i === workIndex) return;
+  workIndex = i;
+  const p = projects[i];
+  listButtons.forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
+  const tags = $('#wTags');
+  tags.innerHTML = '';
+  p.tags.forEach((t) => { const s = document.createElement('span'); s.textContent = t; tags.append(s); });
+  scramble($('#wTitle'), p.short || p.name);
+  const line = $('#wLine');
+  line.textContent = p.line;
+  line.classList.remove('scramble-in'); void line.offsetWidth; line.classList.add('scramble-in');
+  $('#wCount').textContent = `${String(i + 1).padStart(2, '0')} / ${String(projects.length).padStart(2, '0')}`;
+  if (stage && detailIndex < 0 && current === 'work') stage.setShape(p.shape, p.tint);
+}
+
+function apply(name) {
+  if (name !== current) {
+    current = name;
+    document.body.dataset.active = name;
+    navLinks.forEach((a) => a.classList.toggle('on', a.dataset.nav === name));
+    const idx = sections.findIndex((s) => s.dataset.section === name);
+    hudCount.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(sections.length).padStart(2, '0')}`;
+    if (stage && detailIndex < 0) {
+      stage.setPreset(name);
+      if (name !== 'work') { const s = sectionShapes[name]; stage.setShape(s.shape, s.tint); }
+      else if (workIndex >= 0) { const p = projects[workIndex]; stage.setShape(p.shape, p.tint); }
+    }
+  }
+}
+
+function onScroll() {
+  const mid = window.innerHeight * 0.5;
+  let active = sections[0];
+  for (const s of sections) if (s.getBoundingClientRect().top <= mid) active = s;
+  apply(active.dataset.section);
+  const r = work.getBoundingClientRect();
+  const p = Math.min(0.9999, Math.max(0, -r.top / (r.height - window.innerHeight)));
+  setWorkIndex(Math.floor(p * projects.length));
+}
+let scrollQueued = false;
+window.addEventListener('scroll', () => {
+  if (scrollQueued) return;
+  scrollQueued = true;
+  requestAnimationFrame(() => { scrollQueued = false; onScroll(); });
+}, { passive: true });
+
+/* ------------------------------------------------------------ callout line -- */
+
+const svgLine = $('#calloutLine polyline');
+const svgDot = $('#calloutLine circle');
+const callouts = { index: $('#moonCallout'), work: $('#workCallout') };
+function drawCallout() {
+  const box = callouts[current];
+  if (!stage || !box || detailIndex >= 0 || window.innerWidth < 760) { svgLine.setAttribute('points', ''); svgDot.setAttribute('r', 0); return; }
+  const anchor = current === 'work' ? projects[workIndex]?.anchor : sectionShapes.index.anchor;
+  if (!anchor) return;
+  const a = stage.project(anchor);
+  const title = box.querySelector('.callout__title');
+  const r = title.getBoundingClientRect();
+  const ex = r.left - 14, ey = r.top + r.height * 0.5;
+  const kx = ex - 36;
+  svgLine.setAttribute('points', `${a.x.toFixed(1)},${a.y.toFixed(1)} ${kx.toFixed(1)},${ey.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`);
+  svgDot.setAttribute('cx', a.x.toFixed(1));
+  svgDot.setAttribute('cy', a.y.toFixed(1));
+  svgDot.setAttribute('r', 2.5);
+}
+
+/* --------------------------------------------------------------- detail -- */
+
+const detail = $('#detail');
+let lastFocus = null;
+function fillDetail(i) {
+  const p = projects[i];
+  const tags = $('#dTags');
+  tags.innerHTML = '';
+  p.tags.forEach((t) => { const s = document.createElement('span'); s.textContent = t; tags.append(s); });
+  $('#dHead').textContent = p.headline;
+  $('#dBody').textContent = p.body;
+  const facts = $('#dFacts');
+  facts.innerHTML = '';
+  for (const [k, v] of [['Project', p.name], ['Type', p.group === 'Coursework' ? 'UCSD coursework' : 'Side project'], ['Stack', p.stack.join(' · ')], ['Status', p.status]]) {
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd'); dd.textContent = v;
+    facts.append(dt, dd);
+  }
+  $('#dLive').href = p.live;
+  $('#dLive').firstChild.textContent = p.status === 'Live' ? 'Live site ↗' : 'Try the early build ↗';
+  $('#dCode').href = p.code;
+  const img = $('#dImg');
+  img.src = p.img;
+  img.alt = `Screenshot of ${p.name}`;
+  $('#dCap').textContent = p.live.replace('https://', '');
+  const next = projects[(i + 1) % projects.length];
+  $('#dNextName').textContent = `${next.name} →`;
+  const frame = $('.shot__frame');
+  frame.style.animation = 'none'; void frame.offsetWidth; frame.style.animation = '';
+}
+function openDetail(i) {
+  if (detailIndex < 0) lastFocus = document.activeElement;
+  detailIndex = i;
+  fillDetail(i);
+  detail.hidden = false;
+  document.body.classList.add('detail-open');
+  history.replaceState(null, '', `#work/${projects[i].id}`);
+  if (stage) { stage.setPreset('detail'); stage.setShape(projects[i].shape, projects[i].tint); }
+  $('#dBack').focus({ preventScroll: true });
+}
+function closeDetail() {
+  if (detailIndex < 0) return;
+  const i = detailIndex;
+  detailIndex = -1;
+  detail.hidden = true;
+  document.body.classList.remove('detail-open');
+  history.replaceState(null, '', '#work');
+  const name = current;
+  current = '';
+  apply(name);
+  if (workIndex !== i) scrollToProject(i);
+  if (lastFocus) lastFocus.focus({ preventScroll: true });
+}
+$('#wOpen').addEventListener('click', () => openDetail(workIndex));
+$('#dBack').addEventListener('click', closeDetail);
+$('#dNext').addEventListener('click', () => {
+  const n = (detailIndex + 1) % projects.length;
+  workIndex = -1;
+  setWorkIndex(n);
+  openDetail(n);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeDetail();
+  if (detailIndex >= 0 && e.key === 'Tab') {
+    const f = $$('a[href], button', detail).filter((el) => el.offsetParent);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  }
+});
+
+/* ---------------------------------------------------------------- copy -- */
+
+const copyBtn = $('#copyEmail');
+copyBtn.addEventListener('click', async () => {
+  const email = copyBtn.dataset.email;
+  const hint = copyBtn.querySelector('.copy-hint');
+  try {
+    await navigator.clipboard.writeText(email);
+    hint.textContent = 'copied ✓';
+  } catch {
+    window.location.href = `mailto:${email}`;
+  }
+  setTimeout(() => { hint.textContent = 'copy'; }, 1800);
+});
+
+/* -------------------------------------------------------------- loader -- */
+
+const loader = $('#loader');
+const count = $('#loadCount');
+const bar = $('#loadBar');
+const msg = $('#loadMsg');
+const msgs = ['pouring concrete', 'filling the pool', 'opening the skylight', 'checking tonight’s moon', 'gathering particles'];
+let shown = 0;
+let target = 8;
+let finished = false;
+const loadTick = setInterval(() => {
+  shown += Math.max(1, Math.round((target - shown) * 0.18));
+  shown = Math.min(shown, target);
+  count.textContent = String(shown).padStart(3, '0');
+  bar.style.width = `${shown}%`;
+  msg.textContent = msgs[Math.min(msgs.length - 1, Math.floor(shown / 21))];
+}, 50);
+
+function finish() {
+  if (finished) return;
+  finished = true;
+  target = 100;
+  setTimeout(() => {
+    clearInterval(loadTick);
+    count.textContent = '100';
+    bar.style.width = '100%';
+    loader.classList.add('done');
+    document.body.classList.add('ready');
+    if (stage) stage.startIntro();
+    scramble($('.intro h1'), 'Samson Wan');
+    scramble($('#moonName'), phase.name);
+  }, reduced ? 0 : 450);
+}
+addEventListener('keydown', () => { if (!finished && stage) finish(); }, { once: false });
+
+/* ---------------------------------------------------------------- boot -- */
+
+(async () => {
+  target = 35;
+  const fontWait = Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
+  await loadStage();
+  target = 80;
+  if (stage) {
+    stage.onFrame = drawCallout;
+    stage.start();
+    await stage.firstFrame;
+  }
+  await fontWait;
+  await new Promise((r) => setTimeout(r, reduced ? 0 : 500));
+  onScroll();
+  const m = location.hash.match(/^#work\/(\w+)/);
+  if (m) {
+    const i = projects.findIndex((p) => p.id === m[1]);
+    if (i >= 0) { work.scrollIntoView(); scrollToProject(i); onScroll(); setWorkIndex(i); openDetail(i); }
+  }
+  finish();
+})();

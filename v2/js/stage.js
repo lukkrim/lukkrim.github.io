@@ -1,0 +1,204 @@
+// Renderer, camera moves, post-processing and the frame loop.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { buildAtrium } from './atrium.js';
+import { buildShapes } from './shapes.js';
+import { createParticles } from './particles.js';
+
+// Film look: vignette, a little grain and a hint of colour fringing at the edges.
+const FilmShader = {
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 1 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse; uniform float uTime, uVignette; varying vec2 vUv;
+    float rand(vec2 c){ return fract(sin(dot(c, vec2(12.9898,78.233))) * 43758.5453); }
+    void main(){
+      vec2 c = vUv - 0.5;
+      float r2 = dot(c, c);
+      vec2 off = c * r2 * 0.012;
+      vec3 col;
+      col.r = texture2D(tDiffuse, vUv + off).r;
+      col.g = texture2D(tDiffuse, vUv).g;
+      col.b = texture2D(tDiffuse, vUv - off).b;
+      col *= mix(1.0, smoothstep(0.85, 0.15, r2 * 1.9), uVignette);
+      col += (rand(vUv * 900.0 + fract(uTime * 7.0)) - 0.5) * 0.035;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+};
+
+// Where the camera sits for each part of the page. shift moves the object
+// sideways on screen (fraction of the width) so text has room next to it.
+export const PRESETS = {
+  index: { pos: [0.4, 1.7, 10.5], look: [0, 2.7, 0], shift: 0.16, shiftY: 0 },
+  work: { pos: [2.2, 2.1, 9.2], look: [0, 2.6, 0], shift: -0.05, shiftY: 0, mobileY: 0.02 },
+  research: { pos: [-2.8, 2.9, 8.8], look: [0, 2.5, 0], shift: 0.2, shiftY: 0 },
+  about: { pos: [1.5, 3.6, 9.4], look: [0, 2.6, 0], shift: -0.2, shiftY: 0 },
+  experience: { pos: [3.4, 1.5, 9.2], look: [0, 2.7, 0], shift: 0.22, shiftY: 0 },
+  contact: { pos: [0, 1.4, 13.5], look: [0, 2.6, 0], shift: 0, shiftY: 0.28 },
+  detail: { pos: [1.2, 2.4, 7.6], look: [0, 2.6, 0], shift: 0.1, shiftY: 0 },
+};
+
+export function createStage(canvas, { lite, reduced }) {
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  } catch (err) {
+    return null;
+  }
+  const maxDpr = lite ? 1.5 : 2;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxDpr));
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05070b);
+  scene.fog = new THREE.FogExp2(0x070a10, 0.034);
+
+  const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 80);
+  camera.position.set(0, 1.6, 14);
+
+  const atrium = buildAtrium(scene, { lite });
+
+  const count = lite ? 11000 : 26000;
+  const { shapes, phase } = buildShapes(count);
+  const particles = createParticles(count, shapes, { reduced });
+  particles.points.position.set(0, 2.6, 0);
+  scene.add(particles.points);
+
+  // post
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.6, 0.5, 0.38);
+  if (lite) bloom.resolution.set(window.innerWidth / 2, window.innerHeight / 2);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  const film = new ShaderPass(FilmShader);
+  composer.addPass(film);
+
+  // state
+  const cam = { pos: new THREE.Vector3(0, 1.4, 16), look: new THREE.Vector3(0, 2.6, 0), shift: 0, shiftY: 0 };
+  let preset = PRESETS.index;
+  const pointer = new THREE.Vector2(0, 0);
+  const pointerSmooth = new THREE.Vector2(0, 0);
+  let pointerActive = 0;
+  let intro = reduced ? 1 : 0;
+  let introStart = -1;
+  const ray = new THREE.Raycaster();
+  const tmp = new THREE.Vector3();
+
+  function setPreset(name) {
+    preset = PRESETS[name] ?? PRESETS.index;
+  }
+
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    composer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+
+  window.addEventListener('pointermove', (e) => {
+    pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    pointerActive = e.pointerType === 'mouse' ? 1 : 0.6;
+  });
+  document.addEventListener('pointerleave', () => { pointerActive = 0; });
+
+  function startIntro() { if (introStart < 0) introStart = performance.now(); }
+
+  // where on screen a point of the object is (for the callout line)
+  const anchor = new THREE.Vector3();
+  function project(local) {
+    anchor.set(local[0], local[1], local[2]);
+    particles.points.localToWorld(anchor);
+    anchor.project(camera);
+    return { x: (anchor.x * 0.5 + 0.5) * window.innerWidth, y: (-anchor.y * 0.5 + 0.5) * window.innerHeight };
+  }
+
+  const clock = new THREE.Clock();
+  let running = true;
+  let onFrame = null;
+  const narrow = () => window.innerWidth < 760;
+
+  let simTime = 0;
+  function frame() {
+    if (!running) return;
+    step(Math.min(clock.getDelta(), 0.05));
+    requestAnimationFrame(frame);
+  }
+
+  function step(dt) {
+    simTime += dt;
+    const t = simTime;
+
+    if (introStart >= 0 && intro < 1) intro = Math.min(1, intro + dt / 2.6);
+    const ie = 1 - Math.pow(1 - intro, 3);
+    particles.uniforms.uIntro.value = reduced ? 1 : ie;
+    atrium.shaft.uStrength.value = 0.42 * ie;
+
+    // camera eases toward the preset, with a little drift from the pointer
+    pointerSmooth.lerp(pointer, Math.min(1, dt * 2.5));
+    const k = Math.min(1, dt * (reduced ? 6 : 1.6));
+    const par = reduced ? 0 : 1;
+    tmp.set(preset.pos[0] + pointerSmooth.x * 0.55 * par, preset.pos[1] + pointerSmooth.y * 0.3 * par, preset.pos[2]);
+    if (narrow()) tmp.z += 3.2;
+    if (intro < 1) tmp.z += (1 - ie) * 5;
+    cam.pos.lerp(tmp, k);
+    tmp.set(preset.look[0], preset.look[1], preset.look[2]);
+    cam.look.lerp(tmp, k);
+    const shiftX = narrow() ? 0 : preset.shift;
+    const shiftY = narrow() ? (preset.mobileY ?? 0.2) : preset.shiftY;
+    particles.points.scale.setScalar(narrow() ? 0.82 : 1);
+    cam.shift += (shiftX - cam.shift) * k;
+    cam.shiftY += (shiftY - cam.shiftY) * k;
+    camera.position.copy(cam.pos);
+    camera.lookAt(cam.look);
+    const w = window.innerWidth, h = window.innerHeight;
+    camera.setViewOffset(w, h, -cam.shift * w, cam.shiftY * h, w, h);
+
+    // pointer ray for parting the particles
+    ray.setFromCamera(pointerSmooth, camera);
+    particles.uniforms.uRayO.value.copy(ray.ray.origin);
+    particles.uniforms.uRayD.value.copy(ray.ray.direction);
+    particles.uniforms.uPush.value += ((reduced ? 0 : pointerActive) - particles.uniforms.uPush.value) * Math.min(1, dt * 3);
+
+    // slow sway so the object feels alive
+    if (!reduced) {
+      particles.points.rotation.y = Math.sin(t * 0.18) * 0.22;
+      particles.points.position.y = 2.6 + Math.sin(t * 0.6) * 0.06;
+    }
+
+    const dpr = renderer.getPixelRatio();
+    particles.uniforms.uSize.value = (narrow() ? 36 : 44) * dpr;
+    particles.update(dt, t);
+    atrium.update(t);
+    film.uniforms.uTime.value = t;
+
+    composer.render();
+    if (onFrame) onFrame(t);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { running = false; } else if (!running) { running = true; clock.getDelta(); requestAnimationFrame(frame); }
+  });
+
+  return {
+    phase,
+    start() { requestAnimationFrame(frame); },
+    startIntro,
+    setPreset,
+    setShape: particles.setShape,
+    project,
+    set onFrame(fn) { onFrame = fn; },
+    // fast-forward for screenshots in a throttled tab (?debug only)
+    debug: { scene, camera, particles, atrium, bloom, renderer, settle(n = 80) { for (let i = 0; i < n; i++) step(0.05); } },
+    firstFrame: new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res))),
+  };
+}

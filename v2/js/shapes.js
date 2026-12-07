@@ -1,0 +1,426 @@
+// Point-cloud shapes for the hovering object. Each builder returns a
+// Float32Array(count * 3), centred on the origin and roughly 3.5 units tall.
+// The first DUST_SHARE of every shape is the same loose dust, so the dust
+// stays put while the shape itself re-forms.
+
+const TAU = Math.PI * 2;
+const DUST_SHARE = 0.06;
+
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const gauss = (r) => {
+  let u = 0;
+  while (u === 0) u = r();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * r());
+};
+
+const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+function inBall(r, rad) {
+  // random point inside a ball of radius rad
+  let x, y, z;
+  do {
+    x = r() * 2 - 1; y = r() * 2 - 1; z = r() * 2 - 1;
+  } while (x * x + y * y + z * z > 1);
+  return [x * rad, y * rad, z * rad];
+}
+
+function unit(r) {
+  const z = r() * 2 - 1, a = r() * TAU, s = Math.sqrt(1 - z * z);
+  return [s * Math.cos(a), z, s * Math.sin(a)];
+}
+
+function onSegment(r, a, b, thick = 0.01) {
+  const p = lerp3(a, b, r());
+  const j = inBall(r, thick);
+  return [p[0] + j[0], p[1] + j[1], p[2] + j[2]];
+}
+
+function onTri(r, a, b, c) {
+  let u = r(), v = r();
+  if (u + v > 1) { u = 1 - u; v = 1 - v; }
+  return [
+    a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * v,
+    a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * v,
+    a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * v,
+  ];
+}
+
+const triArea = (a, b, c) => {
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const x = u[1] * v[2] - u[2] * v[1], y = u[2] * v[0] - u[0] * v[2], z = u[0] * v[1] - u[1] * v[0];
+  return Math.hypot(x, y, z) / 2;
+};
+
+function rotate(p, rx = 0, ry = 0, rz = 0) {
+  let [x, y, z] = p;
+  if (rx) { const c = Math.cos(rx), s = Math.sin(rx); [y, z] = [y * c - z * s, y * s + z * c]; }
+  if (ry) { const c = Math.cos(ry), s = Math.sin(ry); [x, z] = [x * c + z * s, -x * s + z * c]; }
+  if (rz) { const c = Math.cos(rz), s = Math.sin(rz); [x, y] = [x * c - y * s, x * s + y * c]; }
+  return [x, y, z];
+}
+
+// Pick a part by weight and ask it for one point.
+function weighted(parts) {
+  const total = parts.reduce((s, p) => s + p[0], 0);
+  let acc = 0;
+  const cum = parts.map(([w, f]) => [(acc += w / total), f]);
+  return (r) => {
+    const x = r();
+    for (const [c, f] of cum) if (x <= c) return f(r);
+    return cum[cum.length - 1][1](r);
+  };
+}
+
+let dustCache = null;
+function dust(count) {
+  if (dustCache && dustCache.length === count * 3) return dustCache;
+  const r = mulberry32(7);
+  const out = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const d = unit(r), rad = 2.6 + r() * 2.2;
+    out[i * 3] = d[0] * rad * 1.3;
+    out[i * 3 + 1] = d[1] * rad * 0.8;
+    out[i * 3 + 2] = d[2] * rad;
+  }
+  return (dustCache = out);
+}
+
+function build(count, seed, sample, post) {
+  const out = new Float32Array(count * 3);
+  const nDust = Math.floor(count * DUST_SHARE);
+  out.set(dust(nDust));
+  const r = mulberry32(seed);
+  for (let i = nDust; i < count; i++) {
+    let p = sample(r);
+    if (post) p = post(p);
+    out[i * 3] = p[0]; out[i * 3 + 1] = p[1]; out[i * 3 + 2] = p[2];
+  }
+  return out;
+}
+
+/* ---------------------------------------------------------------- moon -- */
+
+// Age of the moon tonight: 0 = new, 0.5 = full.
+export function moonPhase(date = new Date()) {
+  const synodic = 29.530588853;
+  const ref = Date.UTC(2000, 0, 6, 18, 14) / 86400000;
+  const days = date.getTime() / 86400000 - ref;
+  const p = (((days / synodic) % 1) + 1) % 1;
+  const lit = (1 - Math.cos(TAU * p)) / 2;
+  const names = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
+  const name = names[Math.round(p * 8) % 8];
+  return { p, lit, name, waxing: p < 0.5 };
+}
+
+function moon(count, phase) {
+  // Light comes from the side the real moon is lit on tonight. Keep at least
+  // a thin crescent so there is always something to look at.
+  let ang = phase.p * TAU;
+  const minAng = 0.75;
+  if (ang < minAng) ang = minAng;
+  if (ang > TAU - minAng) ang = TAU - minAng;
+  const L = [Math.sin(ang), 0.12, -Math.cos(ang)];
+  const craters = [];
+  const cr = mulberry32(42);
+  for (let i = 0; i < 16; i++) craters.push([unit(cr), 0.12 + cr() * 0.28]);
+  const R = 1.25;
+  const surface = (r) => {
+    for (;;) {
+      const n = unit(r);
+      // only the side facing us: the cloud is see-through, so the far side
+      // would fill in the crescent
+      if (n[2] < -0.15) continue;
+      const d = n[0] * L[0] + n[1] * L[1] + n[2] * L[2];
+      let keep = d > 0 ? 0.35 + 0.65 * Math.min(1, d * 3) : 0.035;
+      for (const [c, a] of craters) {
+        const dot = n[0] * c[0] + n[1] * c[1] + n[2] * c[2];
+        const ang2 = Math.acos(Math.min(1, dot));
+        if (ang2 < a) keep *= ang2 > a * 0.78 ? 1.4 : 0.55; // bright rim, darker floor
+      }
+      if (r() < keep) {
+        const rad = R * (1 + gauss(r) * 0.012);
+        return [n[0] * rad, n[1] * rad, n[2] * rad];
+      }
+    }
+  };
+  const ring = (r) => {
+    const a = r() * TAU, rad = 1.75 + Math.pow(r(), 2) * 0.55;
+    return rotate([Math.cos(a) * rad, gauss(r) * 0.025, Math.sin(a) * rad], 0.32, 0, 0.22);
+  };
+  return build(count, 11, weighted([[0.86, surface], [0.14, ring]]));
+}
+
+/* ------------------------------------------------------ lakeside swing -- */
+
+function lakeside(count) {
+  const P0 = [-2.3, 1.95, -0.25], P1 = [-0.4, 2.25, 0], P2 = [1.7, 1.6, 0.15];
+  const bez = (t) => {
+    const u = 1 - t;
+    return [0, 1, 2].map((k) => u * u * P0[k] + 2 * u * t * P1[k] + t * t * P2[k]);
+  };
+  const twigs = [];
+  const tr = mulberry32(3);
+  for (let i = 0; i < 6; i++) {
+    const t = 0.15 + i * 0.15;
+    const a = bez(t);
+    const b = [a[0] + (tr() - 0.4) * 0.9, a[1] + 0.35 + tr() * 0.6, a[2] + (tr() - 0.5) * 0.6];
+    twigs.push([a, b]);
+  }
+  const leafCentres = twigs.map(([, b]) => b).concat([P2, bez(0.8)]);
+  const pivotY = 2.0;
+  const swing = (p) => {
+    // tilt ropes and seat around the branch, mid-swing towards the camera
+    const y = p[1] - pivotY;
+    const [yy, zz] = [y * Math.cos(0.28) - p[2] * Math.sin(0.28), y * Math.sin(0.28) + p[2] * Math.cos(0.28)];
+    return [p[0], yy + pivotY, zz];
+  };
+  const seatY = -0.55;
+  const parts = [
+    [0.13, (r) => { const t = r(); const c = bez(t); const j = inBall(r, 0.13 * (1 - t) + 0.03); return [c[0] + j[0], c[1] + j[1], c[2] + j[2]]; }],
+    [0.05, (r) => { const [a, b] = twigs[Math.floor(r() * twigs.length)]; return onSegment(r, a, b, 0.02); }],
+    [0.22, (r) => { const c = leafCentres[Math.floor(r() * leafCentres.length)]; return [c[0] + gauss(r) * 0.24, c[1] + gauss(r) * 0.16, c[2] + gauss(r) * 0.22]; }],
+    [0.1, (r) => { const x = r() < 0.5 ? -0.42 : 0.42; return swing(onSegment(r, [x, pivotY, 0], [x, seatY, 0], 0.008)); }],
+    [0.07, (r) => swing([(r() - 0.5) * 1.05, seatY + (r() - 0.5) * 0.07, (r() - 0.5) * 0.32])],
+    [0.33, (r) => {
+      const k = 1 + Math.floor(Math.pow(r(), 1.4) * 7);
+      const rad = k * 0.34 + gauss(r) * 0.018, a = r() * TAU;
+      return [Math.cos(a) * rad * 1.25, -1.6 + gauss(r) * 0.01, Math.sin(a) * rad * 0.9 + 0.3];
+    }],
+  ];
+  return build(count, 21, weighted(parts), (p) => [p[0] * 0.85, (p[1] - 0.1) * 0.85, p[2] * 0.85]);
+}
+
+/* -------------------------------------------------------------- airmail -- */
+
+function airmail(count) {
+  const N = [1.7, 0, 0], T = [-1.3, 0, 0];
+  const WL = [-1.3, 0.2, -1.15], WR = [-1.3, 0.2, 1.15], K = [-1.3, -0.48, 0];
+  const tris = [[N, T, WL], [N, T, WR], [N, T, K]];
+  const areas = tris.map((t) => triArea(...t));
+  const edges = [[N, WL], [N, WR], [WL, T], [WR, T], [N, K], [K, T], [N, T]];
+  const faces = (r) => {
+    let x = r() * (areas[0] + areas[1] + areas[2]);
+    for (let i = 0; i < 3; i++) { if ((x -= areas[i]) <= 0) return onTri(r, ...tris[i]); }
+    return onTri(r, ...tris[0]);
+  };
+  const wind = (r) => {
+    const y0 = (r() - 0.5) * 1.1, z0 = (r() - 0.5) * 2.4, ph = r() * TAU;
+    const lane = Math.floor(r() * 9);
+    const yL = -0.6 + lane * 0.15 + y0 * 0.1, zL = -1.4 + lane * 0.35 + z0 * 0.05;
+    const t = Math.pow(r(), 1.3), x = -1.45 - t * 3.4;
+    return [x, yL + 0.14 * Math.sin(x * 1.8 + lane), zL + gauss(r) * 0.01 + ph * 0];
+  };
+  return build(
+    count, 31,
+    weighted([[0.5, faces], [0.2, (r) => { const e = edges[Math.floor(r() * edges.length)]; return onSegment(r, e[0], e[1], 0.012); }], [0.3, wind]]),
+    (p) => { const q = rotate([p[0] + 0.7, p[1], p[2]], 0.35, -0.45, 0.14); return [q[0] * 0.9 - 0.45, q[1] * 0.9 + 0.1, q[2] * 0.9]; },
+  );
+}
+
+/* ---------------------------------------- genre: record + equalizer ring -- */
+
+function genre(count) {
+  const bars = 72;
+  const h = (k) => {
+    const a = (k / bars) * TAU;
+    return 0.12 + 0.95 * Math.abs(Math.sin(a * 3) * 0.55 + Math.sin(a * 7 + 1.3) * 0.3 + Math.sin(a * 13 + 0.4) * 0.15);
+  };
+  const parts = [
+    [0.36, (r) => { const g = Math.floor(r() * 30); const rad = 0.42 + (g / 30) * 0.95 + gauss(r) * 0.004; const a = r() * TAU; return [Math.cos(a) * rad, gauss(r) * 0.006, Math.sin(a) * rad]; }],
+    [0.06, (r) => { const rad = Math.sqrt(r()) * 0.32, a = r() * TAU; return [Math.cos(a) * rad, 0.01, Math.sin(a) * rad]; }],
+    [0.42, (r) => {
+      const k = Math.floor(r() * bars), a = (k / bars) * TAU + (r() - 0.5) * 0.03;
+      const rad = 1.62 + (r() - 0.5) * 0.05;
+      return [Math.cos(a) * rad, r() * h(k), Math.sin(a) * rad];
+    }],
+    [0.16, (r) => { const x = (r() - 0.5) * 4.4; const env = Math.cos((x / 4.4) * Math.PI); return [x, 1.85 + 0.32 * env * Math.sin(x * 4.2) * Math.sin(x * 9 + 1), -0.2 + gauss(r) * 0.01]; }],
+  ];
+  return build(count, 41, weighted(parts), (p) => { const q = rotate(p, 0.5, 0.3, 0); return [q[0], q[1] - 0.55, q[2]]; });
+}
+
+/* ------------------------------------------------ fires: flame over a map -- */
+
+function fires(count) {
+  const flame = (r) => {
+    const h = Math.pow(r(), 0.85), th = r() * TAU;
+    let R = 0.95 * Math.pow(1 - h, 0.75) * (0.55 + 0.45 * Math.sin(Math.min(1, h * 1.6) * Math.PI * 0.5 + 0.6));
+    R *= 1 + 0.4 * Math.sin(3 * th + h * 7) * h;
+    const rad = R * Math.sqrt(r());
+    return [Math.cos(th) * rad + 0.3 * h * h, -1.1 + h * 3.2, Math.sin(th) * rad];
+  };
+  const embers = (r) => [gauss(r) * 0.55 + 0.2, 0.9 + r() * 2.4, gauss(r) * 0.45];
+  const contours = (r) => {
+    const k = 1 + Math.floor(r() * 7), a = r() * TAU;
+    const rad = k * 0.3 * (1 + 0.18 * Math.sin(a * 3 + k) + 0.08 * Math.sin(a * 7 - k * 2));
+    return [Math.cos(a) * rad * 1.2, -1.25 + gauss(r) * 0.008, Math.sin(a) * rad * 0.8];
+  };
+  return build(count, 51, weighted([[0.62, flame], [0.12, embers], [0.26, contours]]), (p) => rotate(p, 0.12, 0, 0));
+}
+
+/* ------------------------------------------------------- bike watching -- */
+
+function bike(count) {
+  const RH = [-1.05, -0.55, 0], FH = [1.05, -0.55, 0];
+  const BB = [-0.05, -0.55, 0], S = [-0.38, 0.5, 0], H = [0.72, 0.45, 0], HB = [0.8, 0.12, 0];
+  const SA = [-0.45, 0.72, 0], ST = [0.66, 0.72, 0];
+  const tubes = [[RH, BB], [RH, S], [BB, SA], [S, H], [BB, HB], [HB, FH], [H, HB], [H, ST], [[0.66, 0.72, -0.38], [0.66, 0.72, 0.38]], [[-0.64, 0.75, 0], [-0.28, 0.75, 0]]];
+  const wheel = (r) => {
+    const c = r() < 0.5 ? RH : FH, a = r() * TAU, rad = r() < 0.5 ? 0.68 : 0.73;
+    return [c[0] + Math.cos(a) * rad, c[1] + Math.sin(a) * rad, gauss(r) * 0.012];
+  };
+  const spokes = (r) => {
+    const c = r() < 0.5 ? RH : FH, k = Math.floor(r() * 18), a = (k / 18) * TAU;
+    const side = k % 2 ? 0.05 : -0.05;
+    return onSegment(r, [c[0], c[1], side], [c[0] + Math.cos(a) * 0.68, c[1] + Math.sin(a) * 0.68, 0], 0.004);
+  };
+  const ring = (r) => { const a = r() * TAU; return [BB[0] + Math.cos(a) * 0.2, BB[1] + Math.sin(a) * 0.2, 0.06]; };
+  const stations = (r) => {
+    const gx = Math.floor(r() * 9) - 4, gz = Math.floor(r() * 5) - 2;
+    return [gx * 0.5 + gauss(r) * 0.025, -1.45, gz * 0.5 + gauss(r) * 0.025];
+  };
+  return build(
+    count, 61,
+    weighted([[0.3, wheel], [0.16, spokes], [0.3, (r) => { const t = tubes[Math.floor(r() * tubes.length)]; return onSegment(r, t[0], t[1], 0.025); }], [0.04, ring], [0.2, stations]]),
+    (p) => { const q = rotate(p, 0.2, 0.55, 0); return [q[0], q[1] + 0.25, q[2]]; },
+  );
+}
+
+/* --------------------------------------------------- research: a small net -- */
+
+function net(count) {
+  const layers = [5, 8, 11, 8, 5];
+  const nodes = layers.map((n, L) => {
+    const x = -2 + L * 1.0, rad = 0.25 + n * 0.085;
+    return Array.from({ length: n }, (_, j) => {
+      const a = (j / n) * TAU + L * 0.3;
+      return [x, Math.cos(a) * rad, Math.sin(a) * rad];
+    });
+  });
+  const node = (r) => {
+    const L = Math.floor(r() * layers.length), c = nodes[L][Math.floor(r() * layers[L])];
+    const d = unit(r), rad = 0.075 * (0.85 + r() * 0.3);
+    return [c[0] + d[0] * rad, c[1] + d[1] * rad, c[2] + d[2] * rad];
+  };
+  const edge = (r) => {
+    const L = Math.floor(r() * (layers.length - 1));
+    const a = nodes[L][Math.floor(r() * layers[L])], b = nodes[L + 1][Math.floor(r() * layers[L + 1])];
+    return onSegment(r, a, b, 0.004);
+  };
+  const pulse = (r) => {
+    const p = edge(r);
+    const j = inBall(r, 0.03);
+    return [p[0] + j[0], p[1] + j[1], p[2] + j[2]];
+  };
+  return build(count, 71, weighted([[0.34, node], [0.54, edge], [0.12, pulse]]), (p) => rotate(p, 0.15, 0.62, 0));
+}
+
+/* ------------------------------------------------------ about: the globe -- */
+
+function globe(count) {
+  const R = 1.4;
+  const ll = (lat, lon, rad = R) => {
+    const la = (lat * Math.PI) / 180, lo = (lon * Math.PI) / 180;
+    return [Math.cos(la) * Math.sin(lo) * rad, Math.sin(la) * rad, Math.cos(la) * Math.cos(lo) * rad];
+  };
+  const cities = [[39.9, 116.4], [40.7, -73.95], [32.88, -117.23]];
+  const arc = (a, b) => (r) => {
+    const t = r();
+    const A = ll(...a, 1), B = ll(...b, 1);
+    const dot = Math.min(1, A[0] * B[0] + A[1] * B[1] + A[2] * B[2]);
+    const om = Math.acos(dot), so = Math.sin(om);
+    const k1 = Math.sin((1 - t) * om) / so, k2 = Math.sin(t * om) / so;
+    const alt = R * (1 + 0.28 * Math.sin(Math.PI * t));
+    return [(A[0] * k1 + B[0] * k2) * alt, (A[1] * k1 + B[1] * k2) * alt, (A[2] * k1 + B[2] * k2) * alt].map((v) => v + gauss(r) * 0.006);
+  };
+  const lattice = (r) => {
+    const lat = (Math.round((r() * 2 - 1) * 15) / 15) * 84;
+    const steps = Math.max(8, Math.round(64 * Math.cos((lat * Math.PI) / 180)));
+    const lon = (Math.floor(r() * steps) / steps) * 360;
+    const p = ll(lat, lon);
+    return p.map((v) => v + gauss(r) * 0.008);
+  };
+  const marker = (r) => {
+    const c = cities[Math.floor(r() * 3)];
+    if (r() < 0.45) { const p = ll(c[0], c[1], R * (1 + r() * 0.3)); return p.map((v) => v + gauss(r) * 0.006); }
+    return ll(c[0] + gauss(r) * 1.3, c[1] + gauss(r) * 1.3, R * 1.004);
+  };
+  // turn the globe so the North Pacific faces the camera and all three cities show
+  const view = (p) => rotate(rotate(p, 0, (148 * Math.PI) / 180, 0), (52 * Math.PI) / 180, 0, 0);
+  return build(count, 81, weighted([[0.62, lattice], [0.1, marker], [0.14, arc(cities[0], cities[1])], [0.14, arc(cities[1], cities[2])]]), view);
+}
+
+/* -------------------------------------------- experience: stacked windows -- */
+
+function stack(count) {
+  const W = 2.5, H = 1.6;
+  const wins = [0, 1, 2, 3].map((i) => [(i - 1.5) * 0.38, (1.5 - i) * 0.3, (i - 1.5) * 0.75]);
+  const frame = (r) => {
+    const o = wins[Math.floor(r() * 4)], e = Math.floor(r() * 5), t = r();
+    const pts = [
+      [-W / 2 + t * W, H / 2], [-W / 2 + t * W, -H / 2], [-W / 2, -H / 2 + t * H], [W / 2, -H / 2 + t * H], [-W / 2 + t * W, H / 2 - 0.22],
+    ][e];
+    return [o[0] + pts[0], o[1] + pts[1], o[2] + gauss(r) * 0.006];
+  };
+  const lines = (r) => {
+    const i = Math.floor(r() * 4), o = wins[i];
+    const row = Math.floor(r() * 5), len = 0.5 + ((row * 7 + i * 3) % 5) * 0.32;
+    const x = -W / 2 + 0.2 + r() * len;
+    return [o[0] + x, o[1] + H / 2 - 0.45 - row * 0.22 + gauss(r) * 0.01, o[2]];
+  };
+  const dots = (r) => { const o = wins[Math.floor(r() * 4)], k = Math.floor(r() * 3); return [o[0] - W / 2 + 0.14 + k * 0.12 + gauss(r) * 0.012, o[1] + H / 2 - 0.11 + gauss(r) * 0.012, o[2]]; };
+  return build(count, 91, weighted([[0.5, frame], [0.4, lines], [0.1, dots]]), (p) => rotate(p, 0.1, -0.5, 0));
+}
+
+/* ------------------------------------------------------ contact: envelope -- */
+
+function envelope(count) {
+  const W = 3.0, H = 1.9;
+  const TL = [-W / 2, H / 2, 0], TR = [W / 2, H / 2, 0], BL = [-W / 2, -H / 2, 0], BR = [W / 2, -H / 2, 0];
+  const C = [0, -0.15, 0.02], APEX = [0, H / 2 + 0.95, -0.55];
+  const edges = [[TL, TR], [BL, BR], [TL, BL], [TR, BR], [BL, C], [BR, C], [TL, APEX], [TR, APEX]];
+  const letter = (r) => {
+    const w = 2.5, h = 1.3, y0 = 0.55;
+    if (r() < 0.45) {
+      const e = Math.floor(r() * 3), t = r();
+      const p = [[-w / 2 + t * w, y0 + h / 2], [-w / 2, y0 - h / 2 + t * h], [w / 2, y0 - h / 2 + t * h]][e];
+      return [p[0], p[1], -0.08];
+    }
+    const row = Math.floor(r() * 4);
+    return [-w / 2 + 0.2 + r() * (1.6 - (row % 2) * 0.5), y0 + h / 2 - 0.3 - row * 0.2, -0.08];
+  };
+  const face = (r) => [(r() - 0.5) * W, (r() - 0.5) * H, 0.01 + gauss(r) * 0.01];
+  return build(
+    count, 101,
+    weighted([[0.5, (r) => { const e = edges[Math.floor(r() * edges.length)]; return onSegment(r, e[0], e[1], 0.012); }], [0.28, letter], [0.22, face]]),
+    (p) => rotate(p, -0.12, 0.38, 0),
+  );
+}
+
+export function buildShapes(count) {
+  const phase = moonPhase();
+  return {
+    phase,
+    shapes: {
+      moon: moon(count, phase),
+      lakeside: lakeside(count),
+      airmail: airmail(count),
+      genre: genre(count),
+      fires: fires(count),
+      bike: bike(count),
+      net: net(count),
+      globe: globe(count),
+      stack: stack(count),
+      envelope: envelope(count),
+    },
+  };
+}
