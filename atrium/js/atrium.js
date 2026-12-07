@@ -17,6 +17,8 @@ const BAKED = {
   mesh: new URL('../assets/atrium-concrete.glb', import.meta.url).href,
   map: new URL('../assets/atrium-lightmap.webp', import.meta.url).href,
   info: new URL('../assets/atrium-lightmap.json', import.meta.url).href,
+  tree: new URL('../assets/atrium-tree.glb', import.meta.url).href,
+  leaves: new URL('../assets/atrium-tree-leaves.json', import.meta.url).href,
 };
 function bakedMaterial(albedoMap, lightmap, scale) {
   const uniforms = {
@@ -780,7 +782,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
 
   const clusters = [
     // [x, y, z, spread, plants]
-    [-7.4, 0.2, -6.6, 1.5, 6], [7.4, 0.2, -6.6, 1.5, 6],
+    [-7.4, 0.2, -6.6, 1.5, 4], [7.4, 0.2, -6.6, 1.5, 6],
     // beds on top of the front terraces (a sixth entry: a planter, not a ledge)
     [-8.9, 1.38, 1.0, 1.6, 7, true], [8.9, 1.08, 1.0, 1.4, 5, true],
     [-6.4, 4.9, -8.6, 2.2, 7], [6.4, 4.9, -8.6, 2.2, 7], [-2.8, 0.2, -6.2, 1.1, 4], [3.0, 0.2, -6.2, 0.9, 3],
@@ -850,6 +852,40 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   // leaves sit in the building's shade and throw a little of their own
   leaves.receiveShadow = leaves.castShadow = !lite;
   scene.add(leaves, stalks);
+
+  /* The tree in the back-left planter, grown in Blender (blender/
+     build_atrium.py): a bark mesh, and its leaves placed where Blender put
+     them but drawn here with the same swaying leaf as the other plants. */
+  Promise.all([
+    new GLTFLoader().loadAsync(BAKED.tree),
+    fetch(BAKED.leaves).then((r) => r.json()),
+  ]).then(([gltf, data]) => {
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      o.material = new THREE.MeshStandardMaterial({ color: 0x3b332c, roughness: 0.85 });
+      o.castShadow = o.receiveShadow = !lite;
+    });
+    scene.add(gltf.scene);
+    const list = lite ? data.leaves.filter((_, i) => i % 2 === 0) : data.leaves;
+    const treeLeaves = new THREE.InstancedMesh(leafGeometry(), leafMat, list.length);
+    const attr = new Float32Array(list.length * 2);
+    const tm = new THREE.Matrix4(), tq = new THREE.Quaternion(), te = new THREE.Euler(), tp = new THREE.Vector3(), ts = new THREE.Vector3(), tc = new THREE.Color();
+    const tr = mulberry32(61);
+    list.forEach(([x, y, z, yaw, tilt, s], i) => {
+      te.set(tilt - Math.PI / 2, yaw, 0, 'YXZ');
+      tq.setFromEuler(te);
+      tm.compose(tp.set(x, y, z), tq, ts.setScalar(s));
+      treeLeaves.setMatrixAt(i, tm);
+      tc.setHSL(0.24 + tr() * 0.07, 0.34 + tr() * 0.2, 0.13 + tr() * 0.1);
+      treeLeaves.setColorAt(i, tc);
+      attr[i * 2] = y - 0.35; // sway from just below the leaf: a flutter, not a lean
+      attr[i * 2 + 1] = tr() * 6.28;
+    });
+    treeLeaves.geometry.setAttribute('aPlant', new THREE.InstancedBufferAttribute(attr, 2));
+    treeLeaves.frustumCulled = false;
+    treeLeaves.castShadow = treeLeaves.receiveShadow = !lite;
+    scene.add(treeLeaves);
+  }).catch((err) => console.warn('tree unavailable', err));
 
   /* the plinth under the object, with a projector lens set into its top.
      A faint beam rises from the lens into the shape and brightens while a
@@ -1095,6 +1131,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
       for (const b of concreteBoxes) if (!isRoof(b)) b.visible = false;
       // the baked light replaces the live key light's shadows on concrete
       fill.castShadow = false;
+      lens.position.y = 0.233; // down into the modelled plinth's lens well
       group.baked = uniforms;
       group.bakedMesh = mesh;
     }).catch((err) => console.warn('baked lighting unavailable, using live lights', err));

@@ -78,6 +78,8 @@ def box(w, h, d, x, y, z, mat, col, name='box'):
 
 for i, b in enumerate(LAYOUT['boxes']):
     w, h, d, x, y, z, hexc = b[:7]
+    if abs(x) < 0.01 and abs(z) < 0.01 and hexc in ('4d4b47', '5c5a55'):
+        continue  # the plinth is modelled properly below
     box(w, h, d, x, y, z, concrete_mat(hexc), C_CON, f'con_{i:03d}')
 
 # steel: collar around the canopy opening, and the hanger rods
@@ -99,6 +101,132 @@ for k in (-1, 1):
         box(fl, ft, ci - 2 * fl + 0.04, k * (hw - fl / 2 + 0.02), yy, 0, steel, C_STEEL, 'collar_flange')
 for (x, y, z) in LAYOUT['rods']:
     box(0.044, 3.7, 0.044, x, y, z, steel, C_STEEL, 'rod')
+
+import bmesh, random
+
+
+def bevelled_block(name, w, d, z0, z1, mat, col, bevel=0.012, recess=None):
+    """A block from height z0 to z1 (Blender z), w x d, with rounded-off
+    edges; recess = (inner size, depth) sinks a square well into the top."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(w, d, z1 - z0), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=(0, 0, (z0 + z1) / 2), verts=bm.verts)
+    if recess:
+        inner, depth = recess
+        top = [f for f in bm.faces if f.normal.z > 0.9][0]
+        r = bmesh.ops.inset_region(bm, faces=[top], thickness=(w - inner) / 2, depth=0)
+        bmesh.ops.translate(bm, vec=(0, 0, -depth), verts=list(top.verts))
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(name, me)
+    me.materials.append(mat)
+    col.objects.link(ob)
+    mod = ob.modifiers.new('bevel', 'BEVEL')
+    mod.width, mod.segments, mod.limit_method = bevel, 2, 'ANGLE'
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+    bpy.ops.object.modifier_apply(modifier='bevel')
+    ob.select_set(False)
+    return ob
+
+
+# The plinth: a dark concrete body standing in the pool, and a slightly
+# overhanging cap with the projector lens sunk into a shallow square well.
+# (three.js y -0.3..0.2 body, 0.2..0.28 cap, lens at 0.232)
+bevelled_block('plinth_body', 1.6, 1.6, -0.3, 0.2, concrete_mat('4d4b47'), C_CON, bevel=0.018)
+bevelled_block('plinth_cap', 1.74, 1.74, 0.2, 0.28, concrete_mat('5c5a55'), C_CON, bevel=0.01, recess=(1.18, 0.048))
+
+# The tree: a skeleton grown with a few random forks, skinned into a
+# trunk and branches, in the back-left planter so its branches show
+# against the bright far courtyard through the opening.
+C_TREE = collection('Tree')
+TREE_BASE = v3(-7.4, 0.78, -6.6)
+
+
+def grow_tree(seed=7):
+    rng = random.Random(seed)
+    verts, radii, edges, tips = [TREE_BASE.copy()], [0.15], [], []
+
+    def branch(parent, pos, d, length, radius, depth):
+        steps = max(2, int(length / 0.32))
+        cur_i, cur = parent, pos.copy()
+        for s in range(steps):
+            d = (d + Vector((rng.uniform(-.18, .18), rng.uniform(-.18, .18), rng.uniform(-.04, .14)))).normalized()
+            cur = cur + d * (length / steps)
+            r = max(0.012, radius * (1 - 0.5 * (s + 1) / steps))
+            verts.append(cur.copy()); radii.append(r)
+            edges.append((cur_i, len(verts) - 1)); cur_i = len(verts) - 1
+            if 0 < depth < 4 and s >= steps // 2 and rng.random() < 0.4:
+                side = d.cross(Vector((0, 0, 1))).normalized() if abs(d.z) < 0.99 else Vector((1, 0, 0))
+                nd = (d + side * rng.choice((-1, 1)) * rng.uniform(0.6, 1.0) + Vector((0, 0, 0.2))).normalized()
+                branch(cur_i, cur, nd, length * 0.55, r * 0.7, depth + 1)
+        if depth < 4:
+            n = 2 if depth else 3
+            for k in range(n):
+                ang = (k / n) * 6.283 + rng.uniform(-0.4, 0.4)
+                spread = Vector((math.cos(ang), math.sin(ang), 0)) * rng.uniform(0.55, 0.9)
+                nd = (d * 0.9 + spread).normalized()
+                branch(cur_i, cur, nd, length * rng.uniform(0.6, 0.72), radius * 0.62, depth + 1)
+        else:
+            tips.append((cur.copy(), d.copy()))
+
+    branch(0, TREE_BASE, Vector((0.12, 0.05, 1)).normalized(), 2.8, 0.15, 0)
+    return verts, radii, edges, tips
+
+
+tv, tr, te, tips = grow_tree()
+tme = bpy.data.meshes.new('tree')
+tme.from_pydata([tuple(v) for v in tv], te, [])
+tree = bpy.data.objects.new('tree', tme)
+C_TREE.objects.link(tree)
+skin = tree.modifiers.new('skin', 'SKIN')
+skin.use_smooth_shade = True
+for i, r in enumerate(tr):
+    tme.skin_vertices[0].data[i].radius = (r, r)
+tme.skin_vertices[0].data[0].use_root = True
+bpy.context.view_layer.objects.active = tree
+tree.select_set(True)
+bpy.ops.object.modifier_apply(modifier='skin')
+bpy.ops.object.shade_smooth()
+tree.select_set(False)
+bark = bpy.data.materials.new('bark')
+bark.use_nodes = True
+bark.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = hex_color('3b332c')
+bark.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.85
+tme.materials.append(bark)
+
+# leaves: clusters around each branch tip. Their transforms go to the page
+# (which draws them with its own swaying leaf), and small planes stand in
+# for them here so their dappled shadows are baked into the walls.
+rng = random.Random(11)
+LEAVES = []
+leaf_mat = bpy.data.materials.new('leaf_proxy')
+leaf_mat.use_nodes = True
+leaf_mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = hex_color('2f4a2a')
+lme = bpy.data.meshes.new('leaf_proxies')
+lverts, lfaces = [], []
+for (p, d) in tips:
+    for k in range(rng.randint(12, 18)):
+        off = Vector((rng.gauss(0, 0.32), rng.gauss(0, 0.32), rng.gauss(0.05, 0.22)))
+        c = p + off
+        yaw = rng.uniform(0, 6.283)
+        tilt = rng.uniform(0.6, 1.5)
+        s = rng.uniform(0.38, 0.6)
+        # back to three.js coordinates for the page: (x, y, z) = (bx, bz, -by)
+        LEAVES.append([round(c.x, 3), round(c.z, 3), round(-c.y, 3), round(yaw, 3), round(tilt, 3), round(s, 3)])
+        hx, hy = 0.08 * s / 0.5, 0.15 * s / 0.5
+        base_i = len(lverts)
+        for (a, b2) in ((-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)):
+            q = Vector((a, b2, 0))
+            q.rotate(__import__('mathutils').Euler((tilt, 0, yaw)))
+            lverts.append(tuple(c + q))
+        lfaces.append((base_i, base_i + 1, base_i + 2, base_i + 3))
+lme.from_pydata(lverts, [], lfaces)
+lme.materials.append(leaf_mat)
+leaf_ob = bpy.data.objects.new('leaf_proxies', lme)
+C_TREE.objects.link(leaf_ob)
+json.dump({'base': [-7.4, 0.78, -6.6], 'leaves': LEAVES}, open(os.path.join(HERE, '..', 'atrium', 'assets', 'atrium-tree-leaves.json'), 'w'))
 
 L = LAYOUT['lights']
 
@@ -162,5 +290,6 @@ sc.render.engine = 'CYCLES'
 sc.render.resolution_x, sc.render.resolution_y = 1280, 800
 result = {
     'concrete': len(C_CON.objects), 'steel': len(C_STEEL.objects),
+    'tree_verts': len(tme.vertices), 'tips': len(tips), 'leaves': len(LEAVES),
     'sky': len(C_SKY.objects), 'lamps': len(C_LAMPS.objects), 'plinth': len(C_PLINTH.objects),
 }

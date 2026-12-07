@@ -109,12 +109,12 @@ Phase A, in code (cheap to run):
 - [x] Text stays readable over the brighter scene: the object moved off the text in Index, About and Contact, the left side is darker, all text has a soft dark halo, and dim text is a little brighter (contrast measured per section)
 
 Phase B, baked in Blender (most realistic, bigger download):
-- [x] Pipeline (in progress, not on the page yet): the live scene's layout is exported to `blender/atrium-layout.json`; `blender/build_atrium.py` rebuilds it in Blender (`blender/atrium-bake.blend`) with lights in three groups; `blender/bake_atrium.py` joins the concrete, unwraps lightmap UVs and bakes one 2048 lightmap with a layer per channel (R sky, G lamps, B plinth) into `atrium/assets/` (about 5 minutes on the GPU)
+- [x] Pipeline: the live scene's layout is exported to `blender/atrium-layout.json`; `blender/build_atrium.py` rebuilds it in Blender (`blender/atrium-bake.blend`) with lights in three groups; `blender/bake_atrium.py` joins the concrete, unwraps lightmap UVs and bakes one 2048 lightmap with a layer per channel (R sky, G lamps, B plinth) into `atrium/assets/` (about 5 minutes on the GPU)
 - [x] Load the baked concrete on the page: one mesh with the lightmap, each layer tinted live by the sky and lamp colours, the plinth layer swelling with each morph; phones keep the live-lit scene; lightmap as a 240 KB WebP. The roof slabs stay out of the bake so the moonlight reaches the walls as before. About 2 ms less GPU per frame than live lighting
-- [ ] Model the courtyard and a real branching tree in Blender and bake light and shadows into textures (cheaper to draw than live lights)
-- [ ] Fit the particles, pool ripples, live sky and rain onto the baked scene; keep the in-code scene as the phone fallback
-- [ ] Bake the light in separate layers (moonlight/sky, warm lamps, the plinth projector) so the page can still brighten each one live: the plinth glow on the floor and water edge swells during morphs, and day/night still follows San Diego
-- [ ] Model the plinth properly in Blender (bevels, recessed lens, trim) so its baked glow, soft shadow under the lip and bounce light read as real
+- [x] Model the courtyard and a real branching tree in Blender and bake light and shadows into textures (cheaper to draw than live lights). The tree grows in the back-left planter (a skinned skeleton, ~290 KB) and its ~1,000 leaves are drawn on the page with the same swaying leaf as the other plants; its shadows are baked into the walls
+- [x] Fit the particles, pool ripples, live sky and rain onto the baked scene; keep the in-code scene as the phone fallback
+- [x] Bake the light in separate layers (moonlight/sky, warm lamps, the plinth projector) so the page can still brighten each one live: the plinth glow on the floor and water edge swells during morphs, and day/night still follows San Diego
+- [x] Model the plinth properly in Blender (bevels, an overhanging cap with a shadow line, the lens sunk into a square well) so its baked glow, soft shadow under the lip and bounce light read as real
 
 ## Needs something from me
 
