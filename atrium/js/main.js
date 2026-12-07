@@ -144,12 +144,41 @@ function onScroll() {
   const p = Math.min(0.9999, Math.max(0, -r.top / (r.height - window.innerHeight)));
   setWorkIndex(Math.floor(p * projects.length));
 }
+/* ------------------------------------------------------- edge fading -- */
+
+// Text fades out as it reaches the top or bottom bar instead of sliding
+// underneath them, so between sections only the object is on screen.
+const fadeTargets = $$([
+  '.intro > *', '.callout', '.index-list > *', '.work__count',
+  '.panel > :not(.roles):not(.two-col)', '.roles > details', '.two-col > div > *', '.contact > *',
+].join(','));
+function fadeEdges() {
+  const top = $('.hud--top').offsetHeight + 4;
+  const bottom = window.innerHeight - $('.hud--bottom').offsetHeight - 4;
+  const zone = Math.min(90, window.innerHeight * 0.1);
+  const values = fadeTargets.map((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > window.innerHeight) return 0;
+    const c = r.top + Math.min(r.height, 60) / 2; // judge by the first line or so
+    const t = Math.min(1, Math.max(0, (c - top) / zone));
+    const b = Math.min(1, Math.max(0, (bottom - c) / zone));
+    return Math.min(t, b);
+  });
+  fadeTargets.forEach((el, i) => {
+    const o = values[i];
+    el.style.opacity = o >= 0.999 ? '' : o.toFixed(3);
+    el.style.pointerEvents = o < 0.2 ? 'none' : ''; // stays focusable by keyboard
+  });
+}
+
 let scrollQueued = false;
 window.addEventListener('scroll', () => {
   if (scrollQueued) return;
   scrollQueued = true;
-  requestAnimationFrame(() => { scrollQueued = false; onScroll(); });
+  requestAnimationFrame(() => { scrollQueued = false; onScroll(); fadeEdges(); });
 }, { passive: true });
+window.addEventListener('resize', fadeEdges);
+document.addEventListener('toggle', fadeEdges, true); // an experience row opened or closed
 
 /* ------------------------------------------------------------ callout line -- */
 
@@ -308,6 +337,7 @@ addEventListener('keydown', () => { if (!finished && stage) finish(); }, { once:
   await fontWait;
   await new Promise((r) => setTimeout(r, reduced ? 0 : 500));
   onScroll();
+  fadeEdges();
   const m = location.hash.match(/^#work\/(\w+)/);
   if (m) {
     const i = projects.findIndex((p) => p.id === m[1]);

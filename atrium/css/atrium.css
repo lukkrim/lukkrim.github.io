@@ -92,16 +92,16 @@ body[data-active='contact'] .shade { --shade-l: 0.15; }
 body:not([data-active='index']) .hud__mid { opacity: 0; }
 
 .brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font: 500 15px var(--display); letter-spacing: 0.04em; text-transform: uppercase; }
-.brand__moon { color: var(--accent); font-size: 18px; }
+.brand__mark { color: var(--accent); font-size: 16px; }
 
 .hud__right { display: flex; align-items: center; gap: 10px; }
 
 /* site version switch: atrium / room */
 .switch { display: flex; border: 1px solid var(--line); background: rgba(5, 7, 11, 0.3); backdrop-filter: blur(6px); }
-.switch a { padding: 10px 12px; text-decoration: none; color: var(--dim); transition: color 0.25s, background 0.25s; }
+.switch > * { padding: 10px 12px; text-decoration: none; color: var(--dim); transition: color 0.25s, background 0.25s; }
 .switch a:hover { color: var(--ink); }
-.switch a[aria-current='page'] { background: var(--ink); color: var(--bg); }
-.switch a span { margin-right: 4px; }
+.switch [aria-current='page'] { background: var(--ink); color: var(--bg); cursor: default; }
+.switch > * span { margin-right: 4px; }
 
 .nav { display: flex; gap: 22px; }
 .nav a { text-decoration: none; color: var(--dim); position: relative; padding: 6px 0; transition: color 0.3s; }
@@ -271,7 +271,7 @@ body.detail-open .callout-line { opacity: 0; }
 @media (max-width: 760px) {
   :root { --hud-h: 56px; }
   .hud--top .btn { padding: 8px 10px; font-size: 10px; }
-  .switch a { padding: 8px 9px; font-size: 10px; }
+  .switch > * { padding: 8px 9px; font-size: 10px; }
   .hud--bottom { font-size: 9.5px; height: 44px; }
   .hud--bottom > span:first-child .dim, .hud__mid { display: none; }
   .shade { background: linear-gradient(0deg, rgba(3, 4, 7, 0.92) 0%, rgba(3, 4, 7, 0.55) 45%, rgba(3, 4, 7, 0) 70%) !important; }

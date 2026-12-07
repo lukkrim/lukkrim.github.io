@@ -85,7 +85,8 @@ export function createStage(canvas, { lite, reduced }) {
   const cam = { pos: new THREE.Vector3(0, 1.4, 16), look: new THREE.Vector3(0, 2.6, 0), shift: 0, shiftY: 0 };
   let preset = PRESETS.index;
   const pointer = new THREE.Vector2(0, 0);
-  const pointerSmooth = new THREE.Vector2(0, 0);
+  const pointerSmooth = new THREE.Vector2(0, 0); // slow: camera drift
+  const pointerFast = new THREE.Vector2(0, 0); // quick: particles parting around the cursor
   let pointerActive = 0;
   let intro = reduced ? 1 : 0;
   let introStart = -1;
@@ -130,8 +131,29 @@ export function createStage(canvas, { lite, reduced }) {
   let simTime = 0;
   function frame() {
     if (!running) return;
-    step(Math.min(clock.getDelta(), 0.05));
+    const raw = clock.getDelta();
+    adaptResolution(raw);
+    step(Math.min(raw, 0.05));
     requestAnimationFrame(frame);
+  }
+
+  // If the machine can't keep up (average frame slower than ~45 FPS), render
+  // fewer pixels. Only ever steps down, 0.25 at a time, never below 1x.
+  let perfTime = 0, perfFrames = 0, settled = 0;
+  function adaptResolution(raw) {
+    if (intro < 1 || raw > 0.25) return; // ignore loading and tab switches
+    perfTime += raw; perfFrames++;
+    if (perfTime < 1.5) return;
+    const avg = perfTime / perfFrames;
+    perfTime = 0; perfFrames = 0;
+    const dpr = renderer.getPixelRatio();
+    if (avg > 1 / 45 && dpr > 1 && settled < 4) {
+      const next = Math.max(1, dpr - 0.25);
+      renderer.setPixelRatio(next);
+      composer.setPixelRatio(next);
+      resize();
+      settled++;
+    }
   }
 
   function step(dt) {
@@ -163,11 +185,12 @@ export function createStage(canvas, { lite, reduced }) {
     const w = window.innerWidth, h = window.innerHeight;
     camera.setViewOffset(w, h, -cam.shift * w, cam.shiftY * h, w, h);
 
-    // pointer ray for parting the particles
-    ray.setFromCamera(pointerSmooth, camera);
+    // pointer ray for parting the particles: follows the cursor closely
+    pointerFast.lerp(pointer, Math.min(1, dt * 24));
+    ray.setFromCamera(pointerFast, camera);
     particles.uniforms.uRayO.value.copy(ray.ray.origin);
     particles.uniforms.uRayD.value.copy(ray.ray.direction);
-    particles.uniforms.uPush.value += ((reduced ? 0 : pointerActive) - particles.uniforms.uPush.value) * Math.min(1, dt * 3);
+    particles.uniforms.uPush.value += ((reduced ? 0 : pointerActive) - particles.uniforms.uPush.value) * Math.min(1, dt * 6);
 
     // slow sway so the object feels alive
     if (!reduced) {

@@ -68,6 +68,10 @@ A second version of the site, in the style of a cinematic 3D portfolio: a concre
 - [x] Push to the live site
 - [x] Atrium / room switch in both versions (top bar in the atrium, sticker in the room plus the room's links window); the choice is remembered per browser
 - [x] Atrium is the default page; the room moved to /room; old /v2 links forward to the front page
+- [x] Star instead of moon for the atrium's tab icon and logo (the room keeps its moon)
+- [x] Clicking the version you're already on does nothing (no reload, no replayed intro)
+- [x] Text fades out at the top and bottom bars instead of sliding under them between sections
+- [x] Particles follow the cursor without lag; the scene renders fewer pixels on its own if a laptop can't hold ~45 FPS
 
 ## Needs something from me
 

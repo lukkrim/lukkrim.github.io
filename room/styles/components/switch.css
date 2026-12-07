@@ -7,13 +7,13 @@
   font-family: var(--pix); font-size: 20px; line-height: 1;
   transition: opacity .4s;
 }
-.site-switch a { padding: 6px 12px 7px; color: var(--ink); text-decoration: none; }
-.site-switch a + a { border-left: 3px solid var(--ink); }
+.site-switch > * { padding: 6px 12px 7px; color: var(--ink); text-decoration: none; }
+.site-switch > * + * { border-left: 3px solid var(--ink); }
 .site-switch a:hover { background: var(--yellow); }
-.site-switch a[aria-current='page'] { background: var(--night); color: var(--yellow); }
+.site-switch [aria-current='page'] { background: var(--night); color: var(--yellow); cursor: default; }
 body.is-booting .site-switch { opacity: 0; pointer-events: none; }
 
 @media (max-width: 600px) {
   .site-switch { top: 10px; right: 10px; font-size: 18px; box-shadow: 3px 3px 0 var(--ink); }
-  .site-switch a { padding: 5px 9px 6px; }
+  .site-switch > * { padding: 5px 9px 6px; }
 }
