@@ -34,14 +34,17 @@ const FilmShader = {
 
 // Where the camera sits for each part of the page. shift moves the object
 // sideways on screen (fraction of the width) so text has room next to it.
+// The camera sits low and looks slightly up, so the canopy, the tops of the
+// walls and the far building are in view: that height is most of what makes
+// the space read as a real courtyard.
 export const PRESETS = {
-  index: { pos: [0.4, 1.7, 10.5], look: [0, 2.7, 0], shift: 0.16, shiftY: 0 },
-  work: { pos: [2.2, 2.1, 9.2], look: [0, 2.6, 0], shift: -0.05, shiftY: 0, mobileY: 0.02 },
-  research: { pos: [-2.8, 2.9, 8.8], look: [0, 2.5, 0], shift: 0.2, shiftY: 0 },
-  about: { pos: [1.5, 3.6, 9.4], look: [0, 2.6, 0], shift: -0.2, shiftY: 0 },
-  experience: { pos: [3.4, 1.5, 9.2], look: [0, 2.7, 0], shift: 0.22, shiftY: 0 },
-  contact: { pos: [0, 1.4, 13.5], look: [0, 2.6, 0], shift: 0, shiftY: 0.28 },
-  detail: { pos: [1.2, 2.4, 7.6], look: [0, 2.6, 0], shift: 0.1, shiftY: 0 },
+  index: { pos: [0.4, 1.25, 10.8], look: [0, 3.35, 0], shift: 0.1, shiftY: 0.04 },
+  work: { pos: [2.2, 1.6, 9.4], look: [0, 3.2, 0], shift: -0.05, shiftY: 0.04, mobileY: 0.06 },
+  research: { pos: [-2.8, 2.2, 9.0], look: [0, 3.1, 0], shift: 0.2, shiftY: 0.04 },
+  about: { pos: [1.5, 2.8, 10.4], look: [0, 3.2, 0], shift: -0.28, shiftY: 0.04 },
+  experience: { pos: [3.4, 1.1, 9.4], look: [0, 3.3, 0], shift: 0.22, shiftY: 0.04 },
+  contact: { pos: [0, 1.0, 14.6], look: [0, 3.4, 0], shift: 0, shiftY: 0.42 },
+  detail: { pos: [1.2, 2.0, 7.8], look: [0, 3.1, 0], shift: 0.1, shiftY: 0.04 },
 };
 
 export function createStage(canvas, { lite, reduced, onSkyLabel }) {
@@ -56,12 +59,18 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
+  // shadows from the key light: the building never moves, so the shadow map
+  // is drawn once (and again only if something asks for it)
+  renderer.shadowMap.enabled = !lite;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x05070b);
-  scene.fog = new THREE.FogExp2(0x070a10, 0.034);
+  scene.fog = new THREE.FogExp2(0x141b28, 0.03);
 
-  const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 80);
+  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 90);
   camera.position.set(0, 1.6, 14);
 
   const atrium = buildAtrium(scene, { lite, reduced });
@@ -254,6 +263,7 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   const narrow = () => window.innerWidth < 760;
 
   let simTime = 0;
+  let shadowFrame = 0;
   function frame() {
     if (!running) return;
     const raw = clock.getDelta();
@@ -358,6 +368,8 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     atrium.update(t);
     film.uniforms.uTime.value = t;
 
+    // the building's shadows are drawn during the first few frames, then kept
+    if (shadowFrame < 3) { renderer.shadowMap.needsUpdate = true; shadowFrame++; }
     composer.render();
     if (onFrame) onFrame(t);
   }

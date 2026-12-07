@@ -94,6 +94,26 @@ A second version of the site, in the style of a cinematic 3D portfolio: a concre
 - [x] Returning visitors get a quick fade instead of the counting loader, and a shorter intro
 - [x] Design cleanup: removed the bracketed all-caps labels above sections ("[ about ]" etc.) and swapped middle dots for commas; Education and Community are plain headings now
 
+### Atrium environment: closing the gap with the reference reel
+
+Compared side by side with the reference portfolio reel (instagram.com/reel/DgmTLxYuoBR), our atrium reads as a shallow box: one wall, a ledge, pillars, then black. The reference reads as a tall courtyard you could walk into. What it has that we lack: layers of depth, height overhead, one strong key light in haze, baked shadows, familiar objects for scale, and specks only where light falls. Goal: absorb those ideas in our own scene (keeping the live San Diego sky and rain, the morph shapes, the plinth and the ripples), not copy it.
+
+Phase A, in code (cheap to run):
+- [x] Open the back wall into an opening with a far, hazy building and a few lit windows behind it (a tall bay on the left, a high window on the right, a slab in between)
+- [x] A heavy concrete canopy hanging over the object, open in the middle: a square steel collar (channel sections, rounded edges, bolts, hung on steel rods) with a soft square shaft of light below it. Two tinted glass panes close the opening and soften the light; when it rains in San Diego they swing open like gull wings and the rain falls through onto the pool
+- [ ] Steps down to the pool in front, and wall slabs stepping back at different depths
+- [x] One cool key light from above-left raking down the walls (with shadows drawn once), soft shafts of moonlight in the haze, and fog that's thicker near the ground with far things fading bluer
+- [x] Dust specks only inside light beams, not across the whole screen
+- [x] Camera slightly lower, tilted up and a little wider, so the height shows
+- [x] Check the frame cost and the phone version (about 14–16 ms GPU per frame at 1280×800 retina, shadows add ~1–1.5 ms; phones skip the shadows)
+- [x] Text stays readable over the brighter scene: the object moved off the text in Index, About and Contact, the left side is darker, all text has a soft dark halo, and dim text is a little brighter (contrast measured per section)
+
+Phase B, baked in Blender (most realistic, bigger download):
+- [ ] Model the courtyard and a real branching tree in Blender and bake light and shadows into textures (cheaper to draw than live lights)
+- [ ] Fit the particles, pool ripples, live sky and rain onto the baked scene; keep the in-code scene as the phone fallback
+- [ ] Bake the light in separate layers (moonlight/sky, warm lamps, the plinth projector) so the page can still brighten each one live: the plinth glow on the floor and water edge swells during morphs, and day/night still follows San Diego
+- [ ] Model the plinth properly in Blender (bevels, recessed lens, trim) so its baked glow, soft shadow under the lip and bounce light read as real
+
 ## Needs something from me
 
 - [x] Résumé PDF at `shared/samson-wan-resume.pdf` (phone number removed), linked from the atrium's Contact and the room's contact window and ★ links

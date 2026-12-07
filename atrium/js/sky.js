@@ -10,10 +10,10 @@ import { initDaylight, onSky } from '../../shared/daylight.js';
 
 // Looks anchored at sun elevations (degrees); in between, they blend.
 const LOOKS = [
-  { elev: -18, sky: [0.88, 1.04, 1.36], shaft: [0.55, 0.68, 0.95], shaftK: 0.42, hemiSky: 0x4a5a80, hemiGround: 0x120f0a, hemiK: 1.1, sun: 0xb9c8ff, sunK: 1400, fill: 0x8fa4d6, fillK: 0.35, lamps: 1, bg: 0x05070b, fog: 0x070a10, exposure: 1.05 },
-  { elev: -6, sky: [0.63, 0.68, 1.53], shaft: [0.5, 0.52, 1.0], shaftK: 0.45, hemiSky: 0x4b4f8f, hemiGround: 0x140f14, hemiK: 1.3, sun: 0x9a94ff, sunK: 1300, fill: 0x8f8fe0, fillK: 0.4, lamps: 1, bg: 0x080a16, fog: 0x0b0d1c, exposure: 1.08 },
-  { elev: 3, sky: [2.2, 1.36, 0.84], shaft: [1.0, 0.72, 0.45], shaftK: 0.55, hemiSky: 0x8a6a5a, hemiGround: 0x1c120c, hemiK: 1.6, sun: 0xffb37a, sunK: 2200, fill: 0xffb38a, fillK: 0.5, lamps: 0.7, bg: 0x120c0a, fog: 0x1a120e, exposure: 1.1 },
-  { elev: 20, sky: [2.4, 2.6, 2.8], shaft: [0.92, 0.96, 1.0], shaftK: 0.5, hemiSky: 0x9fb0c8, hemiGround: 0x2a241c, hemiK: 2.6, sun: 0xfff4e6, sunK: 3200, fill: 0xdfe8ff, fillK: 0.7, lamps: 0.35, bg: 0x1a1d22, fog: 0x23272e, exposure: 1.15 },
+  { elev: -18, sky: [0.88, 1.04, 1.36], shaft: [0.55, 0.68, 0.95], shaftK: 0.42, hemiSky: 0x4a5a80, hemiGround: 0x120f0a, hemiK: 1.1, sun: 0xb9c8ff, sunK: 1400, fill: 0x8fa4d6, fillK: 0.35, lamps: 1, bg: 0x0a0e16, fog: 0x141b28, exposure: 1.18 },
+  { elev: -6, sky: [0.63, 0.68, 1.53], shaft: [0.5, 0.52, 1.0], shaftK: 0.45, hemiSky: 0x4b4f8f, hemiGround: 0x140f14, hemiK: 1.3, sun: 0x9a94ff, sunK: 1300, fill: 0x8f8fe0, fillK: 0.4, lamps: 1, bg: 0x0e1022, fog: 0x1a1d34, exposure: 1.08 },
+  { elev: 3, sky: [2.2, 1.36, 0.84], shaft: [1.0, 0.72, 0.45], shaftK: 0.55, hemiSky: 0x8a6a5a, hemiGround: 0x1c120c, hemiK: 1.6, sun: 0xffb37a, sunK: 2200, fill: 0xffb38a, fillK: 0.42, lamps: 0.7, bg: 0x1e1612, fog: 0x30241c, exposure: 1.1 },
+  { elev: 20, sky: [2.4, 2.6, 2.8], shaft: [0.92, 0.96, 1.0], shaftK: 0.5, hemiSky: 0x9fb0c8, hemiGround: 0x2a241c, hemiK: 2.6, sun: 0xfff4e6, sunK: 3200, fill: 0xdfe8ff, fillK: 0.45, lamps: 0.35, bg: 0x2a2f38, fog: 0x3b424e, exposure: 1.15 },
 ];
 
 const COLOR_KEYS = ['shaft', 'hemiSky', 'hemiGround', 'sun', 'fill', 'bg', 'fog', 'sky'];
@@ -104,18 +104,24 @@ export function createSky(atrium, scene, renderer, { onLabel } = {}) {
 
     L.hemi.color.copy(now.hemiSky);
     L.hemi.groundColor.copy(now.hemiGround);
-    L.hemi.intensity = now.hemiK;
+    L.hemi.intensity = now.hemiK * (L.ambientGain ?? 1);
     L.moon.color.copy(now.sun);
-    L.moon.intensity = now.sunK;
+    const glass = atrium.hatch ? atrium.hatch.dim : 1; // closed glass softens the skylight
+    L.moon.intensity = now.sunK * glass;
     L.fill.color.copy(now.fill);
-    L.fill.intensity = now.fillK;
+    L.fill.intensity = now.fillK * (L.keyGain ?? 1);
+    if (atrium.haze) {
+      atrium.haze.uColor.value.copy(now.fill);
+      atrium.haze.uStrength.value = 0.11 * (now.fillK / 0.35) * intro * (1 - 0.5 * weather.cloud);
+    }
     for (const u of L.uplights) u.intensity = 140 * now.lamps;
     for (const w of L.washes) w.material.opacity = 0.32 * now.lamps;
     L.stepLight.intensity = 8 * now.lamps;
     L.rain.color.copy(now.shaft).lerp(new THREE.Color(0.7, 0.78, 0.95), 0.5);
     atrium.sky.material.color.copy(now.sky);
     atrium.shaft.uColor.value.copy(now.shaft);
-    atrium.shaft.uStrength.value = now.shaftK * intro;
+    atrium.shaft.uStrength.value = now.shaftK * intro * glass;
+    if (atrium.glassPane) atrium.glassPane.emissive.copy(now.sky).multiplyScalar(0.05);
     if (atrium.water) atrium.water.uRainColor.value.copy(now.shaft);
     scene.background.copy(now.bg);
     scene.fog.color.copy(now.fog);

@@ -86,11 +86,13 @@ function dust(count) {
   if (dustCache && dustCache.length === count * 3) return dustCache;
   const r = mulberry32(7);
   const out = new Float32Array(count * 3);
+  // Specks only show where light falls: a column under the skylight (the
+  // object sits at y = 2.6, the shaft reaches from the floor to the canopy)
   for (let i = 0; i < count; i++) {
-    const d = unit(r), rad = 2.6 + r() * 2.2;
-    out[i * 3] = d[0] * rad * 1.3;
-    out[i * 3 + 1] = d[1] * rad * 0.8;
-    out[i * 3 + 2] = d[2] * rad;
+    const a = r() * TAU, rad = 0.6 + Math.sqrt(r()) * 1.5;
+    out[i * 3] = Math.cos(a) * rad;
+    out[i * 3 + 1] = -2.3 + Math.pow(r(), 0.8) * 6.8;
+    out[i * 3 + 2] = Math.sin(a) * rad;
   }
   return (dustCache = out);
 }

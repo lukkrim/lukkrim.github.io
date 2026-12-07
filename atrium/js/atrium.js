@@ -3,7 +3,44 @@
 // Everything is built in code; no models or image files.
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mulberry32 } from './shapes.js';
+
+/* ------------------------------------------------------------ ground haze -- */
+// three's fog is the same at every height. Real night air pools near the
+// ground, so the fog here is thicker low down and thins out overhead, which
+// makes the far courtyard fade into a bluish haze while the canopy and the
+// tops of the walls stay crisp. Patched once, before any material compiles.
+THREE.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
+  varying float vFogDepth;
+  varying float vFogY;
+#endif`;
+THREE.ShaderChunk.fog_vertex = `#ifdef USE_FOG
+  vFogDepth = - mvPosition.z;
+  // world height, recovered from the view-space position (works for instancing too)
+  vFogY = (transpose(mat3(viewMatrix)) * (mvPosition.xyz - viewMatrix[3].xyz)).y;
+#endif`;
+THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
+  uniform vec3 fogColor;
+  varying float vFogDepth;
+  varying float vFogY;
+  #ifdef FOG_EXP2
+    uniform float fogDensity;
+  #else
+    uniform float fogNear;
+    uniform float fogFar;
+  #endif
+#endif`;
+THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+  #ifdef FOG_EXP2
+    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+  #else
+    float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+  #endif
+  float lowAir = exp( - max( vFogY, 0.0 ) * 0.16 );
+  fogFactor = clamp( fogFactor * ( 0.45 + 0.9 * lowAir ), 0.0, 1.0 );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+#endif`;
 
 /* --------------------------------------------------------- concrete map -- */
 
@@ -157,7 +194,9 @@ const shaftFrag = /* glsl */ `
     float fall = smoothstep(0.0, 0.85, vUv.y) * (0.35 + 0.65 * vUv.y);
     float a = atan(vW.z, vW.x);
     float streak = 0.75 + 0.25 * sin(a * 9.0 + vW.y * 0.4 + uTime * 0.15) * sin(a * 23.0 - uTime * 0.08);
-    float alpha = face * fall * streak * uStrength;
+    // four faces: fade each toward its edges so the corners stay soft
+    float soft = pow(sin(3.14159 * fract(vUv.x * 4.0)), 1.3);
+    float alpha = face * fall * streak * soft * uStrength;
     gl_FragColor = vec4(uColor * alpha, 1.0);
   }
 `;
@@ -176,6 +215,21 @@ const beamFrag = /* glsl */ `
     float rise = pow(1.0 - vUv.y, 1.8);
     float flicker = 0.85 + 0.15 * sin(f * 31.0 + uTime * 0.7) * sin(f * 13.0 - uTime * 0.4 + vUv.y * 6.0);
     gl_FragColor = vec4(uColor * across * rise * flicker * uStrength, 1.0);
+  }
+`;
+
+// Moonlight caught in the haze: soft slanted curtains of light, brightest
+// where they come in high on the left, fading as they reach the floor.
+const hazeFrag = /* glsl */ `
+  uniform float uTime, uStrength;
+  uniform vec3 uColor;
+  varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vW;
+  void main() {
+    float face = pow(abs(dot(normalize(vN), normalize(vView))), 1.2);
+    float across = pow(sin(3.14159 * vUv.x), 2.0);
+    float along = smoothstep(0.0, 0.45, vUv.y) * (0.35 + 0.65 * vUv.y) * smoothstep(1.0, 0.85, vUv.y);
+    float streak = 0.7 + 0.3 * sin(vUv.x * 17.0 + uTime * 0.05) * sin(vUv.x * 41.0 - uTime * 0.03 + vUv.y * 3.0);
+    gl_FragColor = vec4(uColor * face * across * along * streak * uStrength, 1.0);
   }
 `;
 
@@ -311,6 +365,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   const box = (w, h, d, x, y, z, mat) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat ?? concrete(Math.max(1, w / 4), Math.max(1, h / 4)));
     m.position.set(x, y, z);
+    m.castShadow = m.receiveShadow = !lite;
     scene.add(m);
     return m;
   };
@@ -367,8 +422,18 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   // steps down into the water, front left
   for (let i = 0; i < 3; i++) box(2.4, 0.12, 0.55, -3.2, 0.12 - i * 0.12, poolD / 2 - 0.3 - i * 0.55, concrete(1, 1, 0x77746e));
 
-  /* walls */
-  box(26, 16, 1, 0, 7.8, -10.5, concrete(6, 4, 0x8a8782)); // back
+  /* walls. The back wall has a tall opening in the left bay and a high
+     window in the right bay, so the far courtyard shows through: layers of
+     depth instead of one flat wall. */
+  const backMat = concrete(6, 4, 0x8a8782);
+  const bw = (x0, x1, y0, y1) => box(x1 - x0, y1 - y0, 1, (x0 + x1) / 2, (y0 + y1) / 2, -10.5, backMat);
+  const OPEN = [-7.55, -5.25], WIN = [5.25, 7.55];
+  bw(-13, OPEN[0], -0.2, 15.8);
+  bw(OPEN[0], OPEN[1], 10.2, 15.8); // lintel over the tall opening
+  bw(OPEN[1], WIN[0], -0.2, 15.8);
+  bw(WIN[0], WIN[1], -0.2, 5.4); // under the high window
+  bw(WIN[0], WIN[1], 9.4, 15.8); // over it
+  bw(WIN[1], 13, -0.2, 15.8);
   box(1, 16, 30, -11.5, 7.8, 0, concrete(7, 4)); // left
   box(1, 16, 30, 11.5, 7.8, 0, concrete(7, 4)); // right
   // deep pillars along the back and sides
@@ -381,23 +446,154 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   // a mezzanine slab across the back, with planters on it
   box(26, 0.6, 3.2, 0, 4.6, -8.6, concrete(6, 1, 0x7d7a74));
 
+  /* the far courtyard behind the back wall: a floor running back, a tall
+     slab in between and an apartment block with a few windows lit */
+  box(30, 0.36, 18, 0, 0, -20, concrete(6, 4, 0x5f5c57));
+  box(3.2, 13, 0.9, -11.2, 6.5, -15.8, concrete(1, 3, 0x7d7a74)); // overlaps the left edge of the view through the opening
+  box(0.9, 9, 4, -12.4, 4.5, -17.5, concrete(1, 2, 0x77746e));
+  const blockZ = -25;
+  box(34, 24, 1.2, -4, 12, blockZ, concrete(8, 6, 0x6a6762));
+  for (let x = -18; x <= 10; x += 3.4) box(0.35, 24, 0.9, x, 12, blockZ + 0.9, concrete(1, 6, 0x75726c)); // fins
+  for (let y = 2.6; y < 24; y += 2.6) box(34, 0.22, 0.7, -4, y - 1.4, blockZ + 0.8, concrete(8, 1, 0x726f69)); // floor lines
+  {
+    const winGeo = new THREE.PlaneGeometry(1.6, 1.25);
+    const cells = [];
+    for (let x = -16.3; x <= 9; x += 3.4) for (let y = 1.6; y < 23; y += 2.6) cells.push([x, y]);
+    const winMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const wins = new THREE.InstancedMesh(winGeo, winMat, cells.length);
+    const wr = mulberry32(41), wm = new THREE.Matrix4(), wc = new THREE.Color();
+    cells.forEach(([x, y], i) => {
+      wm.makeTranslation(x, y, blockZ + 0.62);
+      wins.setMatrixAt(i, wm);
+      const v = wr();
+      if (v < 0.13) wc.setRGB(1.5, 0.95, 0.55); // warm lamp
+      else if (v < 0.19) wc.setRGB(0.6, 0.75, 1.2); // a screen
+      else wc.setRGB(0.035, 0.04, 0.05); // dark glass
+      wins.setColorAt(i, wc);
+    });
+    scene.add(wins);
+  }
+
   /* roof with a square skylight over the object */
   const hole = 3.4, roofY = 11, roofT = 0.9;
   const half = 13;
-  box(half * 2, roofT, half - hole / 2, 0, roofY, -(hole / 2 + (half - hole / 2) / 2), concrete(6, 2, 0x5e5b57));
-  box(half * 2, roofT, half - hole / 2, 0, roofY, hole / 2 + (half - hole / 2) / 2, concrete(6, 2, 0x5e5b57));
-  box(half - hole / 2, roofT, hole, -(hole / 2 + (half - hole / 2) / 2), roofY, 0, concrete(3, 1, 0x5e5b57));
-  box(half - hole / 2, roofT, hole, hole / 2 + (half - hole / 2) / 2, roofY, 0, concrete(3, 1, 0x5e5b57));
+  // The roof is never in frame; letting the moonlight past it (no shadow)
+  // lets the key light rake down the walls as if the courtyard were open.
+  const roofBox = (...a) => { box(...a).castShadow = false; };
+  roofBox(half * 2, roofT, half - hole / 2, 0, roofY, -(hole / 2 + (half - hole / 2) / 2), concrete(6, 2, 0x5e5b57));
+  roofBox(half * 2, roofT, half - hole / 2, 0, roofY, hole / 2 + (half - hole / 2) / 2, concrete(6, 2, 0x5e5b57));
+  roofBox(half - hole / 2, roofT, hole, -(hole / 2 + (half - hole / 2) / 2), roofY, 0, concrete(3, 1, 0x5e5b57));
+  roofBox(half - hole / 2, roofT, hole, hole / 2 + (half - hole / 2) / 2, roofY, 0, concrete(3, 1, 0x5e5b57));
   // coffered beams under the roof
-  for (let z = -8; z <= 8; z += 2.6) if (Math.abs(z) > 2.2) box(22, 0.5, 0.35, 0, roofY - 0.6, z, concrete(4, 1, 0x56534f));
+  for (let z = -8; z <= 8; z += 2.6) if (Math.abs(z) > 2.2) roofBox(22, 0.5, 0.35, 0, roofY - 0.6, z, concrete(4, 1, 0x56534f));
   // the sky through the opening
   const sky = group.sky = new THREE.Mesh(new THREE.PlaneGeometry(hole, hole), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.65, 0.85).multiplyScalar(1.6), fog: false }));
   sky.rotation.x = Math.PI / 2;
   sky.position.set(0, roofY + 0.6, 0);
   scene.add(sky);
 
+  /* a heavy canopy hung from the roof over the object, open in the middle:
+     a square light well lined with a steel collar, so the sky (and rain)
+     come straight through */
+  const canY = 6.4, canT = 0.9, canOut = 5.6, canIn = 3.0;
+  const canMat = concrete(2, 1, 0x67645f);
+  const rim = (canOut - canIn) / 2;
+  box(canOut, canT, rim, 0, canY + canT / 2, -(canIn / 2 + rim / 2), canMat);
+  box(canOut, canT, rim, 0, canY + canT / 2, canIn / 2 + rim / 2, canMat);
+  box(rim, canT, canIn, -(canIn / 2 + rim / 2), canY + canT / 2, 0, canMat);
+  box(rim, canT, canIn, canIn / 2 + rim / 2, canY + canT / 2, 0, canMat);
+
+  // Steel: slightly blue-grey, a little metallic, with rounded edges so the
+  // corners catch the light the way real rolled sections do.
+  // dark blackened steel: the faces turned toward the moon pick up a cool
+  // grey sheen; anything paler blew out to white under the key light
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x1c1e22, metalness: 0.5, roughness: 0.5 });
+  const steelPart = (w, h, d, x, y, z) => {
+    const r = Math.min(0.012, Math.min(w, h, d) * 0.4);
+    const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, r), steelMat);
+    m.position.set(x, y, z);
+    m.castShadow = m.receiveShadow = !lite;
+    scene.add(m);
+    return m;
+  };
+  // The collar: on each side a channel section (a plate lining the opening
+  // plus a flange top and bottom), mitred into a plain square frame.
+  const web = 0.035, fl = 0.17, ft = 0.04;
+  const hw = canIn / 2;
+  for (const k of [-1, 1]) {
+    // plates lining the concrete
+    steelPart(canIn + 2 * web, canT + 2 * ft, web, 0, canY + canT / 2, k * (hw - web / 2));
+    steelPart(web, canT + 2 * ft, canIn, k * (hw - web / 2), canY + canT / 2, 0);
+    // flanges below and above, reaching a little into the opening
+    for (const y of [canY - ft / 2, canY + canT + ft / 2]) {
+      steelPart(canIn + 2 * web, ft, fl, 0, y, k * (hw - fl / 2 + 0.02));
+      steelPart(fl, ft, canIn - 2 * fl + 0.04, k * (hw - fl / 2 + 0.02), y, 0);
+    }
+  }
+  // bolt heads along the underside of the bottom flange
+  {
+    const pts = [];
+    const step = 0.34, inset = hw - fl / 2 + 0.02;
+    for (let t = -hw + 0.12; t <= hw - 0.12 + 1e-6; t += step) pts.push([t, inset], [t, -inset], [inset, t], [-inset, t]);
+    const bolts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.019, 0.019, 0.018, 8), steelMat, pts.length);
+    const bm = new THREE.Matrix4();
+    pts.forEach(([x, z], i) => { bm.makeTranslation(x, canY - ft - 0.009, z); bolts.setMatrixAt(i, bm); });
+    scene.add(bolts);
+  }
+  /* The glass hatch: two tinted panes in steel frames, hinged on the
+     opening's left and right edges. Closed, they soften the skylight. When it
+     rains in San Diego they swing open like gull wings and let the rain fall
+     through onto the pool. */
+  const hingeY = canY + canT + ft + 0.03;
+  const glassPaneMat = new THREE.MeshStandardMaterial({
+    color: 0x9fb0c4, emissive: 0x000000, roughness: 0.08, metalness: 0,
+    transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const panes = [];
+  for (const k of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(k * hw, hingeY, 0);
+    scene.add(pivot);
+    const w = hw - 0.02, d = canIn - 0.04;
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, d), glassPaneMat);
+    pane.rotation.x = -Math.PI / 2;
+    pane.position.set(-k * (w / 2 + 0.01), 0, 0);
+    pivot.add(pane);
+    // the pane's own steel frame
+    const edge = (fw, fd, x, z) => {
+      const m = new THREE.Mesh(new RoundedBoxGeometry(fw, 0.05, fd, 2, 0.01), steelMat);
+      m.position.set(x, 0, z);
+      m.castShadow = !lite;
+      pivot.add(m);
+    };
+    edge(w, 0.06, -k * (w / 2 + 0.01), d / 2);
+    edge(w, 0.06, -k * (w / 2 + 0.01), -d / 2);
+    edge(0.06, d, -k * 0.03, 0);
+    edge(0.06, d, -k * (w + 0.01), 0);
+    panes.push({ pivot, k });
+  }
+  let hatchOpen = 0, hatchTarget = 0, hatchSnap = reduced;
+  group.glassPane = glassPaneMat;
+  // how much of the skylight gets through: the tinted glass takes about a third
+  group.hatch = { get dim() { return 1 - 0.32 * (1 - hatchOpen); } };
+
+  // hangers: steel rods to the roof, each on a plate at the canopy
+  for (const [x, z] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]]) {
+    const len = roofY - canY - canT;
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, len, 10), steelMat);
+    rod.position.set(x, canY + canT + len / 2, z);
+    rod.castShadow = !lite;
+    scene.add(rod);
+    steelPart(0.18, 0.025, 0.18, x, canY + canT + 0.012, z);
+  }
+
   /* the light shaft */
-  const shaftGeo = new THREE.CylinderGeometry(hole * 0.5, hole * 0.78, roofY, 24, 1, true);
+  // the shaft starts at the canopy's opening (anything wider would glow
+  // through the concrete) and spreads a little on its way to the floor
+  // Square, to match the opening: a four-sided cone turned 45° so its faces
+  // line up with the steel frame (a round one showed as a circle inside it)
+  const shaftGeo = new THREE.CylinderGeometry(canIn * 0.48 * Math.SQRT2, canIn * 0.7 * Math.SQRT2, canY, 4, 1, true);
+  shaftGeo.rotateY(Math.PI / 4);
   const shaftMat = new THREE.ShaderMaterial({
     vertexShader: shaftVert,
     fragmentShader: shaftFrag,
@@ -408,7 +604,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     side: THREE.DoubleSide,
   });
   const shaft = new THREE.Mesh(shaftGeo, shaftMat);
-  shaft.position.set(0, roofY / 2, 0);
+  shaft.position.set(0, canY / 2, 0);
   scene.add(shaft);
   group.shaft = shaftMat.uniforms;
 
@@ -429,9 +625,23 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   /* lights */
   const hemi = new THREE.HemisphereLight(0x4a5a80, 0x120f0a, 1.1);
   scene.add(hemi);
+  // the key light: cool moonlight from high on the left, raking across the
+  // walls and the far courtyard. Its shadows are worked out once (the
+  // building doesn't move), so they cost almost nothing per frame.
+  // (placed well outside the building: with its shadow camera inside the
+  // walls, the far wall ended up shadowing everything)
   const fill = new THREE.DirectionalLight(0x8fa4d6, 0.35);
-  fill.position.set(2, 10, 8);
-  scene.add(fill);
+  fill.position.set(-12, 40, 12); // high and to the left: the left wall shades only the near side
+  fill.target.position.set(2, 0, -6);
+  if (!lite) {
+    fill.castShadow = true;
+    fill.shadow.mapSize.set(2048, 2048);
+    const sc = fill.shadow.camera;
+    sc.left = -24; sc.right = 24; sc.top = 24; sc.bottom = -24; sc.near = 1; sc.far = 110;
+    fill.shadow.bias = -0.0004;
+    fill.shadow.normalBias = 0.03;
+  }
+  scene.add(fill, fill.target);
   const moon = new THREE.SpotLight(0xb9c8ff, 1400, 30, 0.5, 0.7, 1.6);
   moon.position.set(0, roofY + 2, 0);
   moon.target.position.set(0, 0, 0);
@@ -489,7 +699,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
           gl_Position = projectionMatrix * mvPosition;`);
     };
   };
-  const leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(), roughness: 0.55, side: THREE.DoubleSide, emissive: 0x0b170a });
+  const leafMat = new THREE.MeshStandardMaterial({ map: leafTexture(), roughness: 0.78, side: THREE.DoubleSide, emissive: 0x0b170a });
   const stalkMat = new THREE.MeshLambertMaterial({ emissive: 0x060d05 });
   addSway(leafMat, true);
   addSway(stalkMat, false);
@@ -561,6 +771,8 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   leaves.geometry.setAttribute('aPlant', plantInfo);
   stalks.geometry.setAttribute('aPlant', plantInfo);
   leaves.frustumCulled = stalks.frustumCulled = false;
+  // leaves sit in the building's shade and throw a little of their own
+  leaves.receiveShadow = leaves.castShadow = !lite;
   scene.add(leaves, stalks);
 
   /* the plinth under the object, with a projector lens set into its top.
@@ -618,7 +830,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   const dropSpeed = new Float32Array(dropCount);
   const dr = mulberry32(23);
   const placeDrop = (i, y) => {
-    const a = dr() * Math.PI * 2, rad = Math.sqrt(dr()) * hole * 0.62;
+    const a = dr() * Math.PI * 2, rad = Math.sqrt(dr()) * canIn * 0.46; // only through the open collar
     const x = Math.cos(a) * rad, z = Math.sin(a) * rad, len = 0.25 + dr() * 0.25;
     dropPos.set([x, y, z, x + 0.03, y + len, z], i * 6);
     dropSpeed[i] = 7 + dr() * 4;
@@ -633,8 +845,9 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   scene.add(rain);
   let rainTarget = 0, rainNow = 0, lastT = 0;
   group.setRain = (v) => { rainTarget = v; };
-  // "Less motion": the plants and the pool hold still
+  // "Less motion": the plants and the pool hold still, the hatch snaps
   group.setCalm = (on) => {
+    hatchSnap = on || reduced;
     swayAmt.value = on || reduced ? 0 : 1;
     if (group.water) group.water.uWave.value = on || reduced ? 0 : 1;
   };
@@ -660,7 +873,15 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
       // skylight glints on the waves follow the shaft's colour and strength
       group.water.uGlint.value.copy(shaftMat.uniforms.uColor.value).multiplyScalar(shaftMat.uniforms.uStrength.value * 1.4);
     }
-    rainNow += (rainTarget - rainNow) * Math.min(1, dt * 1.2);
+    // the hatch opens when rain starts (and closes after), and the rain only
+    // comes in once the panes are most of the way open
+    hatchTarget = rainTarget > 0.01 ? 1 : 0;
+    if (hatchSnap) hatchOpen = hatchTarget;
+    else hatchOpen += Math.sign(hatchTarget - hatchOpen) * Math.min(Math.abs(hatchTarget - hatchOpen), dt / 2.6);
+    const swing = hatchOpen * hatchOpen * (3 - 2 * hatchOpen);
+    for (const { pivot, k } of panes) pivot.rotation.z = k * swing * 1.2;
+    const letIn = Math.min(1, Math.max(0, (hatchOpen - 0.6) / 0.4));
+    rainNow += (rainTarget * letIn - rainNow) * Math.min(1, dt * 1.2);
     rainMat.opacity = rainNow * 0.32;
     rain.visible = rainNow > 0.01;
     moteMat.opacity = 0.55 * (1 - 0.8 * rainNow);
@@ -739,6 +960,33 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   };
 
   // handles the sky code (sky.js) adjusts for time of day and weather
-  group.lights = { hemi, fill, moon, stepLight, uplights: uplightList, washes, rain: rainMat };
+  /* shafts of moonlight in the haze, along the key light's direction */
+  const hazeMat = new THREE.ShaderMaterial({
+    vertexShader: shaftVert,
+    fragmentShader: hazeFrag,
+    uniforms: { uTime: plantTime, uStrength: { value: 0 }, uColor: { value: new THREE.Color() } },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+  {
+    const toLight = fill.position.clone().sub(fill.target.position).normalize();
+    const UPV = new THREE.Vector3(0, 1, 0);
+    for (const [x, z, w, len] of [[-8.6, 3.5, 2.6, 17], [-7.2, -1.5, 3.4, 18], [-9.4, -6.5, 2.2, 15], [-4.8, 7.5, 1.8, 14]]) {
+      const top = new THREE.Vector3(x, 14.5, z);
+      const mid = top.clone().addScaledVector(toLight, -len / 2);
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, len), hazeMat);
+      plane.quaternion.setFromUnitVectors(UPV, toLight);
+      plane.rotateY(0.9); // turn the curtain broadly toward the viewer
+      plane.position.copy(mid);
+      plane.renderOrder = 1;
+      scene.add(plane);
+    }
+  }
+  group.haze = hazeMat.uniforms;
+
+  group.lights = { hemi, fill, moon, stepLight, uplights: uplightList, washes, rain: rainMat, keyGain: 22, ambientGain: 0.5 };
+  group.shadowLight = lite ? null : fill;
   return group;
 }
