@@ -83,7 +83,7 @@ A second version of the site, in the style of a cinematic 3D portfolio: a concre
 - [x] Pool: slow rolling waves, a stronger mirror the flatter you look across it, and glints where waves catch the skylight
 - [x] Performance: concrete uses a cheaper lighting model that looks the same (about a third less GPU per frame), which pays for the above; on a slow machine the reflection refreshes every other frame before the resolution drops
 - [x] Nav jumps morph once: clicking a section (or a project in the Work list) goes straight from the current shape to the destination's, and the camera heads straight there, instead of flicking through every shape scrolled past. Scrolling by hand mid-jump hands control back to the scroll. Work lands on its first project fully formed
-- [x] Click or tap the object: it bursts into chunks and gathers back (the cursor turns into a pointer over it)
+- [x] Click or tap the object: it blows outward in spinning chunks across most of the screen and gathers back over about a second and a half (the cursor turns into a pointer over it)
 - [x] ← → or J / K step through the Work projects, and through project pages when one is open
 - [x] Research: each cell of the ablation grid lights the part of the net it changes (reweighting: the input side, distillation: the output side)
 - [x] Experience: opening a role brings its window of the stack forward and dims the others (newest role = front window)

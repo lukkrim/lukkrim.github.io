@@ -53,7 +53,11 @@ const vert = /* glsl */ `
     q += uFocusPush * fw;
 
     // clicked: the same chunks fly out a little and spring back
-    q += shard(q, aRand.x * 91.7) * uBurst * (0.45 + 0.25 * aRand.y);
+    // (blown outward from the centre in chunks, with a little spin)
+    vec3 dirOut = normalize(q + 1e-3);
+    q += (shard(q, aRand.x * 91.7) * (0.7 + 0.45 * aRand.y) + dirOut * (0.55 + 0.85 * aRand.y)) * uBurst;
+    float spin = uBurst * (0.35 + 0.35 * aRand.z);
+    q.xz = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * q.xz;
 
     // intro: particles start as a loose cloud and gather
     vec3 dir = normalize(hash3(aRand.x * 91.7 + aRand.z * 13.1) + 1e-4);
@@ -73,7 +77,7 @@ const vert = /* glsl */ `
     vec4 mv = viewMatrix * world;
     gl_Position = projectionMatrix * mv;
     gl_PointSize = uSize * (0.45 + aRand.y * 0.95) / -mv.z;
-    vBright = (0.45 + 0.55 * aRand.w) * (1.0 + f * 2.2 + scatter * 0.35 + uBurst * 0.35) * (0.35 + 0.65 * uIntro);
+    vBright = (0.45 + 0.55 * aRand.w) * (1.0 + f * 2.2 + scatter * 0.35 + uBurst * 0.5) * (0.35 + 0.65 * uIntro);
     vBright *= (1.0 + fw * 1.4) * (1.0 - uFocusDim * 0.6 * (1.0 - fw));
   }
 `;

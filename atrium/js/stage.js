@@ -334,13 +334,13 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     let burst = 0;
     if (burstT >= 0) {
       burstT += dt;
-      const rise = 0.14;
+      const rise = 0.2;
       if (burstT < rise) { const e = burstT / rise; burst = burstFrom + (1 - burstFrom) * (1 - Math.pow(1 - e, 3)); }
       else {
         const u = burstT - rise;
-        burst = Math.exp(-3.2 * u) * Math.cos(4.6 * u);
+        burst = Math.exp(-2.3 * u) * Math.cos(3.4 * u);
         if (burst < 0) burst *= 0.35;
-        if (u > 2.2) { burst = 0; burstT = -1; }
+        if (u > 3) { burst = 0; burstT = -1; }
       }
     }
     particles.uniforms.uBurst.value = burst;
