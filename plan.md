@@ -81,7 +81,7 @@ A second version of the site, in the style of a cinematic 3D portfolio: a concre
 
 ## Needs something from me
 
-- [ ] Résumé PDF, for a download link in Contact (no phone number on it)
+- [x] Résumé PDF at `shared/samson-wan-resume.pdf` (phone number removed), linked from the atrium's Contact and the room's contact window and ★ links
 - [ ] Links or screenshots for NoCrastination and SkillTree, for the projects section
 - [ ] Airmail: list the bugs I've hit, then do a bug-fix and phone-speed pass in the airmail folder
 
