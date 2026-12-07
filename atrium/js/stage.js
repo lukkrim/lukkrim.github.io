@@ -64,7 +64,7 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 80);
   camera.position.set(0, 1.6, 14);
 
-  const atrium = buildAtrium(scene, { lite });
+  const atrium = buildAtrium(scene, { lite, reduced });
   const sky = createSky(atrium, scene, renderer, { onLabel: onSkyLabel });
 
   const count = lite ? 11000 : 26000;
@@ -186,15 +186,21 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     requestAnimationFrame(frame);
   }
 
-  // If the machine can't keep up (average frame slower than ~45 FPS), render
-  // fewer pixels. Only ever steps down, 0.25 at a time, never below 1x.
-  let perfTime = 0, perfFrames = 0, settled = 0;
+  // If the machine can't keep up (average frame slower than ~45 FPS), first
+  // refresh the pool's reflection every other frame, then render fewer
+  // pixels. Only ever steps down, 0.25 at a time, never below 1x.
+  let perfTime = 0, perfFrames = 0, settled = 0, reflectHalved = false;
   function adaptResolution(raw) {
     if (intro < 1 || raw > 0.25) return; // ignore loading and tab switches
     perfTime += raw; perfFrames++;
     if (perfTime < 1.5) return;
     const avg = perfTime / perfFrames;
     perfTime = 0; perfFrames = 0;
+    if (avg > 1 / 45 && !reflectHalved && atrium.setReflectEvery) {
+      atrium.setReflectEvery(2);
+      reflectHalved = true;
+      return;
+    }
     const dpr = renderer.getPixelRatio();
     if (avg > 1 / 45 && dpr > 1 && settled < 4) {
       const next = Math.max(1, dpr - 0.25);
@@ -251,6 +257,9 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     particles.uniforms.uSize.value = (narrow() ? 36 : 44) * dpr;
     driveMorph(dt);
     particles.update(dt, t);
+    // the plinth's beam brightens while the shape is mid-morph
+    const mix = Math.min(1, Math.max(0, particles.uniforms.uMix.value));
+    atrium.setProjector(Math.sin(Math.PI * mix) * Math.min(1, particles.uniforms.uSwirl.value + 0.5));
     atrium.update(t);
     film.uniforms.uTime.value = t;
 
