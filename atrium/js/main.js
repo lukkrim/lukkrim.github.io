@@ -132,10 +132,8 @@ function setWorkIndex(i) {
   const tags = $('#wTags');
   tags.innerHTML = '';
   p.tags.forEach((t) => { const s = document.createElement('span'); s.textContent = t; tags.append(s); });
-  scramble($('#wTitle'), p.short || p.name);
-  const line = $('#wLine');
-  line.textContent = p.line;
-  line.classList.remove('scramble-in'); void line.offsetWidth; line.classList.add('scramble-in');
+  $('#wTitle').textContent = p.short || p.name;
+  $('#wLine').textContent = p.line;
   $('#wCount').textContent = `${String(i + 1).padStart(2, '0')} / ${String(projects.length).padStart(2, '0')}`;
 }
 
@@ -157,8 +155,23 @@ function onScroll() {
   apply(active.dataset.section);
   const r = work.getBoundingClientRect();
   const p = Math.min(0.9999, Math.max(0, -r.top / (r.height - window.innerHeight)));
-  setWorkIndex(Math.floor(p * projects.length));
+  const local = p * projects.length;
+  const i = Math.floor(local);
+  setWorkIndex(i);
+  // The project text fades out as the object breaks apart and back in as
+  // the next one gathers; it swaps while it's invisible.
+  const frac = local - i;
+  let edge = Math.min(frac, 1 - frac);
+  if ((i === 0 && frac < 0.5) || (i === projects.length - 1 && frac > 0.5)) edge = 0.5;
+  workTextOpacity = smoothstep(0.05, 0.22, edge);
+  for (const el of workText) {
+    el.style.opacity = workTextOpacity >= 0.999 ? '' : workTextOpacity.toFixed(3);
+    el.style.pointerEvents = workTextOpacity < 0.3 ? 'none' : '';
+  }
 }
+function smoothstep(a, b, x) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+let workTextOpacity = 1;
+const workText = ['#wTags', '#wTitle', '#wLine', '#wOpen'].map((q) => $(q));
 /* ------------------------------------------------------- edge fading -- */
 
 // Text fades out as it reaches the top or bottom bar instead of sliding
@@ -214,6 +227,9 @@ function drawCallout() {
   svgDot.setAttribute('cx', a.x.toFixed(1));
   svgDot.setAttribute('cy', a.y.toFixed(1));
   svgDot.setAttribute('r', 2.5);
+  const lineOpacity = current === 'work' ? String(workTextOpacity) : '';
+  svgLine.style.opacity = lineOpacity;
+  svgDot.style.opacity = lineOpacity;
 }
 
 /* --------------------------------------------------------------- detail -- */

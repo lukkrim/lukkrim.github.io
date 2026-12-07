@@ -1,6 +1,7 @@
 // The glowing object: one Points cloud that morphs between shapes.
-// Each particle keeps a "from" and a "to" position; uMix blends them with a
-// per-particle delay, and uSwirl throws them outward while they travel.
+// Each particle keeps a "from" and a "to" position; uMix runs the morph
+// (break apart, drift, gather) and uSwirl scales how far pieces fly
+// (0 under reduced motion: a plain blend).
 import * as THREE from 'three';
 
 const vert = /* glsl */ `
@@ -12,38 +13,53 @@ const vert = /* glsl */ `
 
   vec3 hash3(float n) { return fract(sin(vec3(n, n + 1.7, n + 3.1)) * 43758.5453) * 2.0 - 1.0; }
 
-  void main() {
-    float t = clamp(uMix * 1.4 - aRand.x * 0.4, 0.0, 1.0);
-    t = t * t * (3.0 - 2.0 * t);
-    vec3 p = mix(position, aTo, t);
+  // Where a particle flies when its shape breaks apart. Neighbours share a
+  // cell, so the shape comes apart in chunks rather than as dust.
+  vec3 shard(vec3 q, float seed) {
+    vec3 h = hash3(dot(floor(q * 1.7), vec3(12.9898, 78.233, 37.719)));
+    vec3 d = normalize(normalize(q + 1e-3) * 0.7 + h + 1e-4);
+    return d * (1.3 + 0.9 * abs(h.y)) + hash3(seed) * 0.15;
+  }
 
-    vec3 dir = normalize(hash3(aRand.x * 91.7 + aRand.z * 13.1) + 1e-4);
-    float lift = sin(t * 3.14159) * uSwirl;
-    // swing around the vertical axis while flying out a little
-    float ang = lift * (1.2 + aRand.y);
-    p.xz = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * p.xz;
-    p += dir * lift * (0.5 + 0.9 * aRand.y);
+  void main() {
+    // Morph in three beats: the old shape blows apart into chunks, the
+    // pieces drift, then they gather into the new shape. Each particle
+    // starts a little later than the last so the break-up spreads.
+    float p = clamp(uMix * 1.3 - aRand.x * 0.3, 0.0, 1.0);
+    float s = uSwirl;
+    float eOut = smoothstep(0.0, 0.42, p) * s;
+    float eIn = (1.0 - smoothstep(0.58, 1.0, p)) * s;
+    float w = smoothstep(mix(0.0, 0.42, s), mix(1.0, 0.58, s), p);
+    vec3 pOut = position + shard(position, aRand.x * 91.7) * eOut;
+    vec3 pIn = aTo + shard(aTo, aRand.z * 57.3) * eIn;
+    vec3 q = mix(pOut, pIn, w);
+    float scatter = mix(eOut, eIn, w);
+    float ang = scatter * (0.8 + 0.5 * aRand.y);
+    q.xz = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * q.xz;
+    q.y += scatter * 0.25;
 
     float ph = aRand.z * 6.2831;
-    p += 0.022 * vec3(sin(uTime * 0.7 + ph), cos(uTime * 0.9 + ph * 1.3), sin(uTime * 0.6 + ph * 0.7));
+    q += 0.022 * vec3(sin(uTime * 0.7 + ph), cos(uTime * 0.9 + ph * 1.3), sin(uTime * 0.6 + ph * 0.7));
 
     // intro: particles start as a loose cloud and gather
-    p = mix(dir * (4.0 + 3.0 * aRand.y) + vec3(0.0, 2.0, 0.0), p, uIntro);
+    vec3 dir = normalize(hash3(aRand.x * 91.7 + aRand.z * 13.1) + 1e-4);
+    q = mix(dir * (4.0 + 3.0 * aRand.y) + vec3(0.0, 2.0, 0.0), q, uIntro);
 
-    vec4 world = modelMatrix * vec4(p, 1.0);
+    vec4 world = modelMatrix * vec4(q, 1.0);
 
-    // part around the pointer ray
+    // the cursor is a small light: particles near it brighten and lean
+    // away only slightly
     vec3 rel = world.xyz - uRayO;
     vec3 closest = uRayO + uRayD * dot(rel, uRayD);
     vec3 away = world.xyz - closest;
     float d = length(away);
-    float f = smoothstep(0.85, 0.0, d) * uPush;
-    world.xyz += (away / max(d, 1e-3)) * f * 0.42;
+    float f = smoothstep(0.6, 0.0, d) * uPush;
+    world.xyz += (away / max(d, 1e-3)) * f * 0.06;
 
     vec4 mv = viewMatrix * world;
     gl_Position = projectionMatrix * mv;
     gl_PointSize = uSize * (0.45 + aRand.y * 0.95) / -mv.z;
-    vBright = (0.45 + 0.55 * aRand.w) * (1.0 + f * 1.6 + lift * 0.5) * (0.35 + 0.65 * uIntro);
+    vBright = (0.45 + 0.55 * aRand.w) * (1.0 + f * 2.2 + scatter * 0.35) * (0.35 + 0.65 * uIntro);
   }
 `;
 
@@ -106,9 +122,15 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
   let current = 'moon';
   let mix = 1;
   const targetColor = new THREE.Color().copy(uniforms.uColor.value);
-  const duration = reduced ? 0.9 : 1.9;
+  const duration = reduced ? 0.9 : 2.6;
 
   function smooth(t) { return t * t * (3 - 2 * t); }
+  // how far particle i has swapped from `from` to `to` at morph m (matches the shader's w)
+  function swapAt(m, i) {
+    const p = Math.min(1, Math.max(0, m * 1.3 - delays[i] * 0.3));
+    const lo = reduced ? 0 : 0.42, hi = reduced ? 1 : 0.58;
+    return smooth(Math.min(1, Math.max(0, (p - lo) / (hi - lo))));
+  }
 
   // Two ways to drive the morph:
   //  - scrub: the page's scroll position picks two shapes and how far along
@@ -142,7 +164,7 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
     if (mode === 'free') return;
     const m = uniforms.uMix.value;
     for (let i = 0; i < count; i++) {
-      const t = smooth(Math.min(1, Math.max(0, m * 1.4 - delays[i] * 0.4)));
+      const t = swapAt(m, i);
       const k = i * 3;
       to[k] = from[k] + (to[k] - from[k]) * t;
       to[k + 1] = from[k + 1] + (to[k + 1] - from[k + 1]) * t;
@@ -160,7 +182,7 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
     // freeze where every particle is now, then head for the new shape
     if (mix < 1) {
       for (let i = 0; i < count; i++) {
-        const t = smooth(Math.min(1, Math.max(0, mix * 1.4 - delays[i] * 0.4)));
+        const t = swapAt(mix, i);
         const k = i * 3;
         from[k] += (to[k] - from[k]) * t;
         from[k + 1] += (to[k + 1] - from[k + 1]) * t;
@@ -181,8 +203,7 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
     if (mode === 'free') {
       if (mix < 1) mix = Math.min(1, mix + dt / duration);
       uniforms.uMix.value = mix;
-      const swirlTarget = !reduced && mix < 0.55 ? 1 : 0;
-      uniforms.uSwirl.value += (swirlTarget - uniforms.uSwirl.value) * Math.min(1, dt * 3.2);
+      uniforms.uSwirl.value = reduced ? 0 : 1;
     }
     uniforms.uColor.value.lerp(targetColor, Math.min(1, dt * (mode === 'scrub' ? 8 : 2.5)));
   }

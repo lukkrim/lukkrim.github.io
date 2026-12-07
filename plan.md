@@ -74,6 +74,9 @@ A second version of the site, in the style of a cinematic 3D portfolio: a concre
 - [x] Particles follow the cursor without lag; the scene renders fewer pixels on its own if a laptop can't hold ~45 FPS
 - [x] Morphs follow the scroll: each shape is pinned to a scroll position and the gap between sections is the morph itself, scrubbable both ways (the project detail view keeps a timed morph)
 - [x] Share card: `shared/og-atrium.jpg` (1200×630, rendered from the scene) plus og/twitter tags, so links show a picture
+- [x] Slower, clearer morphs in Work: each project gets more scroll; the shape breaks into chunks, drifts, then gathers into the next
+- [x] Work text no longer scrambles: it fades out as the shape breaks apart and fades back in with the next project
+- [x] Cursor is now a small light that brightens nearby particles, instead of pushing a big hole through the shape
 
 ## Needs something from me
 

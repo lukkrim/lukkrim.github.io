@@ -130,7 +130,7 @@ export function createStage(canvas, { lite, reduced }) {
       if (y <= B.y) {
         const span = B.y - A.y;
         const p = span > 1 ? (y - A.y) / span : 1;
-        const e = Math.min(1, Math.max(0, (p - 0.18) / 0.64));
+        const e = Math.min(1, Math.max(0, (p - 0.1) / 0.8));
         return { a: A, b: B, m: e * e * (3 - 2 * e) };
       }
     }
@@ -140,7 +140,7 @@ export function createStage(canvas, { lite, reduced }) {
 
   function driveMorph(dt) {
     // ease the scroll position a little so wheel steps don't look choppy
-    smoothY += (window.scrollY - smoothY) * Math.min(1, dt * 7);
+    smoothY += (window.scrollY - smoothY) * Math.min(1, dt * 4);
     if (Math.abs(window.scrollY - smoothY) < 0.5) smoothY = window.scrollY;
     if (!scrubWanted) return;
     const st = scrubState(smoothY);

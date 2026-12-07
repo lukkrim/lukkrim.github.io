@@ -173,7 +173,7 @@ main { position: relative; z-index: 5; }
 .callout-line circle { fill: var(--ink); }
 
 /* work: sticky stage while you scroll through the five projects */
-.work { position: relative; height: calc(100vh + 5 * 75vh); }
+.work { position: relative; height: calc(100vh + 5 * 110vh); }
 .work__stick { position: sticky; top: 0; height: 100vh; padding: calc(var(--hud-h) + 40px) var(--pad) 90px; }
 .index-list { position: absolute; left: var(--pad); top: 28vh; }
 .index-list ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
@@ -189,8 +189,6 @@ main { position: relative; z-index: 5; }
 .index-list__hint { margin-top: 20px; font-size: 10px; }
 .callout--work { top: 32vh; }
 .work__count { position: absolute; right: calc(var(--pad) + 2vw); bottom: 80px; margin: 0; }
-.scramble-in { animation: rise 0.6s ease both; }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* research grid */
 .grid2 { display: grid; grid-template-columns: auto 1fr 1fr; gap: 1px; background: var(--faint); border: 1px solid var(--faint); margin: 22px 0 10px; font-size: 10.5px; }
