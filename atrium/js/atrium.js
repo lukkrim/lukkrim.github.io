@@ -4,6 +4,49 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+/* ------------------------------------------------------- baked concrete -- */
+// On desktop the concrete is replaced by one mesh baked in Blender (see
+// blender/): its lightmap holds three layers of light, one per channel
+// (R sky, G warm lamps, B plinth), stored as sqrt(light / scale). Each layer
+// is tinted and brightened live, so the time of day, the lamps and the
+// plinth's projector still change the light, and the concrete keeps its
+// shades (vertex colours) and texture.
+const BAKED = {
+  mesh: new URL('../assets/atrium-concrete.glb', import.meta.url).href,
+  map: new URL('../assets/atrium-lightmap.webp', import.meta.url).href,
+  info: new URL('../assets/atrium-lightmap.json', import.meta.url).href,
+};
+function bakedMaterial(albedoMap, lightmap, scale) {
+  const uniforms = {
+    uLightmap: { value: lightmap },
+    uScale: { value: new THREE.Vector3(scale.R, scale.G, scale.B) },
+    uSky: { value: new THREE.Color(1, 1, 1) },
+    uLamps: { value: new THREE.Color(1, 0.6, 0.3) },
+    uPlinth: { value: new THREE.Color(0.6, 0.7, 1) },
+    uAmbient: { value: new THREE.Color(0.004, 0.005, 0.008) },
+  };
+  const mat = new THREE.MeshBasicMaterial({ map: albedoMap, vertexColors: true });
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 aLm;\nvarying vec2 vLm;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvLm = aLm;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D uLightmap;
+        uniform vec3 uScale, uSky, uLamps, uPlinth, uAmbient;
+        varying vec2 vLm;`)
+      .replace('vec3 outgoingLight = reflectedLight.indirectDiffuse;', `
+        vec3 lm = texture2D(uLightmap, vLm).rgb;
+        lm = lm * lm * uScale;
+        vec3 light = uSky * lm.r + uLamps * lm.g + uPlinth * lm.b + uAmbient;
+        vec3 outgoingLight = diffuseColor.rgb * light;`);
+  };
+  mat.customProgramCacheKey = () => 'atrium-baked';
+  return { mat, uniforms };
+}
 import { mulberry32 } from './shapes.js';
 
 /* ------------------------------------------------------------ ground haze -- */
@@ -362,11 +405,13 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     }
     return mats.get(key);
   };
+  const concreteBoxes = []; // swapped for the baked mesh once it loads
   const box = (w, h, d, x, y, z, mat) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat ?? concrete(Math.max(1, w / 4), Math.max(1, h / 4)));
     m.position.set(x, y, z);
     m.castShadow = m.receiveShadow = !lite;
     scene.add(m);
+    concreteBoxes.push(m);
     return m;
   };
 
@@ -891,6 +936,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     plantTime.value = t;
     // projector: dim at rest, brighter while a shape is being rebuilt
     projNow += (projTarget - projNow) * Math.min(1, dt * 4);
+    if (group.baked) group.baked.uPlinth.value.setRGB(0.62, 0.72, 1.0).multiplyScalar(group.bakedGain.plinth * (0.35 + projNow * 2.2));
     const pk = 0.07 + projNow * 0.38;
     beamMat.uniforms.uStrength.value = pk;
     lensMat.color.setScalar(0.7 + projNow * 0.8);
@@ -1019,5 +1065,39 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
 
   group.lights = { hemi, fill, moon, stepLight, uplights: uplightList, washes, rain: rainMat, keyGain: 22, ambientGain: 0.5 };
   group.shadowLight = lite ? null : fill;
+
+  // desktop: swap the concrete for the baked mesh when it arrives (the
+  // boxes stay as they are if it can't load)
+  // how bright each baked layer is on the page (matched by eye to the live-lit look)
+  group.bakedGain = { sky: 3.0, lamps: 2.0, plinth: 1.5 };
+  if (!lite && !new URLSearchParams(location.search).has('nobake')) {
+    Promise.all([
+      new GLTFLoader().loadAsync(BAKED.mesh),
+      new THREE.TextureLoader().loadAsync(BAKED.map),
+      fetch(BAKED.info).then((r) => r.json()),
+    ]).then(([gltf, lightmap, info]) => {
+      let src = null;
+      gltf.scene.traverse((o) => { if (o.isMesh && !src) src = o; });
+      const geo = src.geometry;
+      geo.setAttribute('aLm', geo.getAttribute('uv1'));
+      lightmap.flipY = false;
+      lightmap.colorSpace = THREE.NoColorSpace;
+      lightmap.anisotropy = 4;
+      const albedo = tex.clone();
+      albedo.needsUpdate = true;
+      albedo.repeat.set(1, 1);
+      const { mat, uniforms } = bakedMaterial(albedo, lightmap, info.scale);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.matrixAutoUpdate = false;
+      scene.add(mesh);
+      // (the roof slabs and beams aren't in the bake: they stay as they are)
+      const isRoof = (b) => { const h = b.geometry.parameters.height, y = b.position.y; return (Math.abs(y - 11) < 0.01 && Math.abs(h - 0.9) < 0.01) || (Math.abs(y - 10.4) < 0.01 && Math.abs(h - 0.5) < 0.01); };
+      for (const b of concreteBoxes) if (!isRoof(b)) b.visible = false;
+      // the baked light replaces the live key light's shadows on concrete
+      fill.castShadow = false;
+      group.baked = uniforms;
+      group.bakedMesh = mesh;
+    }).catch((err) => console.warn('baked lighting unavailable, using live lights', err));
+  }
   return group;
 }

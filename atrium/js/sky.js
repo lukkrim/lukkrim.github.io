@@ -117,6 +117,14 @@ export function createSky(atrium, scene, renderer, { onLabel } = {}) {
     for (const u of L.uplights) u.intensity = 140 * now.lamps;
     for (const w of L.washes) w.material.opacity = 0.32 * now.lamps;
     L.stepLight.intensity = 22 * now.lamps;
+    if (atrium.baked) {
+      // baked layers, tinted live: the sky layer by the moon/sun and the
+      // skylight colour (dimmer behind the closed glass), the lamps warm
+      const g = atrium.bakedGain;
+      atrium.baked.uSky.value.copy(now.fill).lerp(now.shaft, 0.4)
+        .multiplyScalar(g.sky * (now.fillK / 0.35) * (0.7 + 0.3 * glass) * intro * (1 - 0.35 * weather.cloud));
+      atrium.baked.uLamps.value.setRGB(1.0, 0.6, 0.3).multiplyScalar(g.lamps * now.lamps);
+    }
     L.rain.color.copy(now.shaft).lerp(new THREE.Color(0.7, 0.78, 0.95), 0.5);
     atrium.sky.material.color.copy(now.sky);
     atrium.shaft.uColor.value.copy(now.shaft);
