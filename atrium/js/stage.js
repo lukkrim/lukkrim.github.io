@@ -114,6 +114,48 @@ export function createStage(canvas, { lite, reduced }) {
 
   function startIntro() { if (introStart < 0) introStart = performance.now(); }
 
+  /* scroll-driven morphs ------------------------------------------------ */
+  // The page sets `stops`: one shape per scroll position, in order. Between
+  // two stops the morph follows the scroll, with a short hold at each end so
+  // shapes rest fully formed.
+  let stops = [];
+  let smoothY = window.scrollY;
+  let scrubWanted = true;
+
+  function scrubState(y) {
+    if (!stops.length) return null;
+    if (y <= stops[0].y) return { a: stops[0], b: stops[0], m: 0 };
+    for (let i = 0; i < stops.length - 1; i++) {
+      const A = stops[i], B = stops[i + 1];
+      if (y <= B.y) {
+        const span = B.y - A.y;
+        const p = span > 1 ? (y - A.y) / span : 1;
+        const e = Math.min(1, Math.max(0, (p - 0.18) / 0.64));
+        return { a: A, b: B, m: e * e * (3 - 2 * e) };
+      }
+    }
+    const last = stops[stops.length - 1];
+    return { a: last, b: last, m: 0 };
+  }
+
+  function driveMorph(dt) {
+    // ease the scroll position a little so wheel steps don't look choppy
+    smoothY += (window.scrollY - smoothY) * Math.min(1, dt * 7);
+    if (Math.abs(window.scrollY - smoothY) < 0.5) smoothY = window.scrollY;
+    if (!scrubWanted) return;
+    const st = scrubState(smoothY);
+    if (!st) return;
+    if (particles.mode === 'scrub') {
+      particles.scrub(st.a.shape, st.b.shape, st.m, st.a.tint, st.b.tint);
+      return;
+    }
+    // back from the detail view: finish a timed morph to the shape this
+    // scroll position shows, then hand over to scrolling
+    const at = st.m < 0.5 ? st.a : st.b;
+    if (particles.shape !== at.shape) particles.setShape(at.shape, at.tint);
+    else if (particles.settled && (st.m < 0.001 || st.m > 0.999)) particles.scrub(st.a.shape, st.b.shape, st.m, st.a.tint, st.b.tint);
+  }
+
   // where on screen a point of the object is (for the callout line)
   const anchor = new THREE.Vector3();
   function project(local) {
@@ -200,6 +242,7 @@ export function createStage(canvas, { lite, reduced }) {
 
     const dpr = renderer.getPixelRatio();
     particles.uniforms.uSize.value = (narrow() ? 36 : 44) * dpr;
+    driveMorph(dt);
     particles.update(dt, t);
     atrium.update(t);
     film.uniforms.uTime.value = t;
@@ -217,7 +260,11 @@ export function createStage(canvas, { lite, reduced }) {
     start() { requestAnimationFrame(frame); },
     startIntro,
     setPreset,
-    setShape: particles.setShape,
+    // timed morph to one shape, ignoring scroll (project detail view)
+    setShape(name, tint) { scrubWanted = false; particles.setShape(name, tint); },
+    resumeScrub() { scrubWanted = true; },
+    setStops(list) { stops = list; },
+    syncScroll() { smoothY = window.scrollY; },
     project,
     set onFrame(fn) { onFrame = fn; },
     // fast-forward for screenshots in a throttled tab (?debug only)

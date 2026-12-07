@@ -74,9 +74,29 @@ projects.forEach((p, i) => {
 const listButtons = $$('#projectList button');
 
 const work = $('#work');
-function scrollToProject(i) {
-  const top = work.offsetTop + ((i + 0.5) / projects.length) * (work.offsetHeight - window.innerHeight);
-  window.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' });
+function projectY(i) {
+  return work.offsetTop + ((i + 0.5) / projects.length) * (work.offsetHeight - window.innerHeight);
+}
+function scrollToProject(i, instant = false) {
+  window.scrollTo({ top: projectY(i), behavior: instant || reduced ? 'instant' : 'smooth' });
+}
+
+/* ----------------------------------------------------------- shape stops -- */
+
+// Where each particle shape is fully formed, as a scroll position. The scene
+// morphs between neighbouring stops as the page scrolls.
+function computeStops() {
+  if (!stage) return;
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  const list = [{ y: 0, shape: sectionShapes.index.shape, tint: sectionShapes.index.tint }];
+  projects.forEach((p, i) => list.push({ y: projectY(i), shape: p.shape, tint: p.tint }));
+  for (const id of ['research', 'about', 'experience', 'contact']) {
+    const el = document.getElementById(id);
+    list.push({ y: el.getBoundingClientRect().top + window.scrollY, shape: sectionShapes[id].shape, tint: sectionShapes[id].tint });
+  }
+  let prev = -Infinity;
+  for (const s of list) { s.y = Math.max(prev + 1, Math.min(max, s.y)); prev = s.y; }
+  stage.setStops(list);
 }
 
 /* -------------------------------------------------------------- stage -- */
@@ -117,7 +137,6 @@ function setWorkIndex(i) {
   line.textContent = p.line;
   line.classList.remove('scramble-in'); void line.offsetWidth; line.classList.add('scramble-in');
   $('#wCount').textContent = `${String(i + 1).padStart(2, '0')} / ${String(projects.length).padStart(2, '0')}`;
-  if (stage && detailIndex < 0 && current === 'work') stage.setShape(p.shape, p.tint);
 }
 
 function apply(name) {
@@ -127,11 +146,7 @@ function apply(name) {
     navLinks.forEach((a) => a.classList.toggle('on', a.dataset.nav === name));
     const idx = sections.findIndex((s) => s.dataset.section === name);
     hudCount.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(sections.length).padStart(2, '0')}`;
-    if (stage && detailIndex < 0) {
-      stage.setPreset(name);
-      if (name !== 'work') { const s = sectionShapes[name]; stage.setShape(s.shape, s.tint); }
-      else if (workIndex >= 0) { const p = projects[workIndex]; stage.setShape(p.shape, p.tint); }
-    }
+    if (stage && detailIndex < 0) stage.setPreset(name);
   }
 }
 
@@ -177,8 +192,8 @@ window.addEventListener('scroll', () => {
   scrollQueued = true;
   requestAnimationFrame(() => { scrollQueued = false; onScroll(); fadeEdges(); });
 }, { passive: true });
-window.addEventListener('resize', fadeEdges);
-document.addEventListener('toggle', fadeEdges, true); // an experience row opened or closed
+window.addEventListener('resize', () => { fadeEdges(); computeStops(); });
+document.addEventListener('toggle', () => { fadeEdges(); computeStops(); }, true); // an experience row opened or closed
 
 /* ------------------------------------------------------------ callout line -- */
 
@@ -248,10 +263,13 @@ function closeDetail() {
   detail.hidden = true;
   document.body.classList.remove('detail-open');
   history.replaceState(null, '', '#work');
+  // land on the project that was open, then let scrolling drive the shape again
+  scrollToProject(i, true);
+  if (stage) { stage.syncScroll(); stage.resumeScrub(); }
   const name = current;
   current = '';
-  apply(name);
-  if (workIndex !== i) scrollToProject(i);
+  onScroll();
+  if (current === '') apply(name);
   if (lastFocus) lastFocus.focus({ preventScroll: true });
 }
 $('#wOpen').addEventListener('click', () => openDetail(workIndex));
@@ -336,12 +354,13 @@ addEventListener('keydown', () => { if (!finished && stage) finish(); }, { once:
   }
   await fontWait;
   await new Promise((r) => setTimeout(r, reduced ? 0 : 500));
+  computeStops();
   onScroll();
   fadeEdges();
   const m = location.hash.match(/^#work\/(\w+)/);
   if (m) {
     const i = projects.findIndex((p) => p.id === m[1]);
-    if (i >= 0) { work.scrollIntoView(); scrollToProject(i); onScroll(); setWorkIndex(i); openDetail(i); }
+    if (i >= 0) { scrollToProject(i, true); onScroll(); setWorkIndex(i); openDetail(i); }
   }
   finish();
 })();

@@ -72,6 +72,8 @@ A second version of the site, in the style of a cinematic 3D portfolio: a concre
 - [x] Clicking the version you're already on does nothing (no reload, no replayed intro)
 - [x] Text fades out at the top and bottom bars instead of sliding under them between sections
 - [x] Particles follow the cursor without lag; the scene renders fewer pixels on its own if a laptop can't hold ~45 FPS
+- [x] Morphs follow the scroll: each shape is pinned to a scroll position and the gap between sections is the morph itself, scrubbable both ways (the project detail view keeps a timed morph)
+- [x] Share card: `shared/og-atrium.jpg` (1200×630, rendered from the scene) plus og/twitter tags, so links show a picture
 
 ## Needs something from me
 
@@ -81,4 +83,15 @@ A second version of the site, in the style of a cinematic 3D portfolio: a concre
 
 ## Ideas
 
-- 
+Atrium ideas from the 2026-12-06 brainstorm (not decided yet):
+
+- Atrium follows tonight in San Diego: real sky color through the skylight, rain ripples on the pool when it's raining there (Open-Meteo, no key)
+- Click the object to scatter it into a burst that gathers back
+- Opening an experience role brings its window forward in the stacked-windows shape
+- Research: clicking a cell of the 2×2 grid lights up that part of the net
+- Project detail: short looping clip instead of a still screenshot
+- Arrow keys / J and K to step through projects; Esc already closes the detail view
+- Returning visitors skip the loader
+- "Calm mode" switch in the HUD: no bloom, still particles, for low-end devices and motion sensitivity
+- Design cleanup: fewer bracketed all-caps labels and middle-dot strings; keep them only where they carry information
+- Phones: tilt the phone to move the camera, instead of the cursor drift

@@ -32,6 +32,7 @@ room/
 shared/
   theme.js            version switch + remembered choice (both pages load it)
   projects/           project screenshots used by both versions
+  og-atrium.jpg       share card shown when the site is linked (rendered from the atrium scene)
 v2/index.html         redirect to /
 plan.md               to-do list for the site
 ```

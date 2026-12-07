@@ -110,7 +110,51 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
 
   function smooth(t) { return t * t * (3 - 2 * t); }
 
+  // Two ways to drive the morph:
+  //  - scrub: the page's scroll position picks two shapes and how far along
+  //    the morph is (used while scrolling the page);
+  //  - free: a timed morph to one shape (used in the project detail view,
+  //    where "Next project" changes the shape without scrolling).
+  let mode = 'scrub';
+  let pairA = 'moon', pairB = 'moon';
+  const tintA = new THREE.Color(), tintB = new THREE.Color();
+
+  function scrub(a, b, m, ta, tb) {
+    if (!shapes[a] || !shapes[b]) return;
+    if (mode !== 'scrub' || a !== pairA || b !== pairB) {
+      from.set(shapes[a]);
+      to.set(shapes[b]);
+      fromAttr.needsUpdate = true;
+      toAttr.needsUpdate = true;
+      pairA = a; pairB = b;
+      mode = 'scrub';
+    }
+    current = m < 0.5 ? a : b;
+    uniforms.uMix.value = m;
+    uniforms.uSwirl.value = reduced ? 0 : 1;
+    tintA.setRGB(ta[0], ta[1], ta[2]);
+    tintB.setRGB(tb[0], tb[1], tb[2]);
+    targetColor.copy(tintA).lerp(tintB, m);
+  }
+
+  // Leave scrub mode where the particles are right now.
+  function enterFree() {
+    if (mode === 'free') return;
+    const m = uniforms.uMix.value;
+    for (let i = 0; i < count; i++) {
+      const t = smooth(Math.min(1, Math.max(0, m * 1.4 - delays[i] * 0.4)));
+      const k = i * 3;
+      to[k] = from[k] + (to[k] - from[k]) * t;
+      to[k + 1] = from[k + 1] + (to[k + 1] - from[k + 1]) * t;
+      to[k + 2] = from[k + 2] + (to[k + 2] - from[k + 2]) * t;
+    }
+    toAttr.needsUpdate = true;
+    mix = 1;
+    mode = 'free';
+  }
+
   function setShape(name, tint) {
+    enterFree();
     if (tint) targetColor.setRGB(tint[0], tint[1], tint[2]);
     if (name === current || !shapes[name]) return;
     // freeze where every particle is now, then head for the new shape
@@ -134,12 +178,19 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
 
   function update(dt, time) {
     uniforms.uTime.value = time;
-    if (mix < 1) mix = Math.min(1, mix + dt / duration);
-    uniforms.uMix.value = mix;
-    const swirlTarget = !reduced && mix < 0.55 ? 1 : 0;
-    uniforms.uSwirl.value += (swirlTarget - uniforms.uSwirl.value) * Math.min(1, dt * 3.2);
-    uniforms.uColor.value.lerp(targetColor, Math.min(1, dt * 2.5));
+    if (mode === 'free') {
+      if (mix < 1) mix = Math.min(1, mix + dt / duration);
+      uniforms.uMix.value = mix;
+      const swirlTarget = !reduced && mix < 0.55 ? 1 : 0;
+      uniforms.uSwirl.value += (swirlTarget - uniforms.uSwirl.value) * Math.min(1, dt * 3.2);
+    }
+    uniforms.uColor.value.lerp(targetColor, Math.min(1, dt * (mode === 'scrub' ? 8 : 2.5)));
   }
 
-  return { points, uniforms, setShape, update, get shape() { return current; } };
+  return {
+    points, uniforms, setShape, scrub, update,
+    get shape() { return current; },
+    get mode() { return mode; },
+    get settled() { return mode === 'free' && mix >= 1; },
+  };
 }
