@@ -125,10 +125,10 @@ The far apartment block reads as a flat grey wall with random lit squares throug
 
 - [x] View out: layered San Diego hills instead of the far building. Near: dark Torrey pine and eucalyptus silhouettes; middle: rolling hills; far: a mountain ridge (like the Cuyamaca range) fading into haze; a sky gradient behind that follows San Diego's real sky (orange ridge line at sunset, moonlit blue at night) and a few warm lights of hillside homes after dark
   - Live. The far block is gone; the ridge and hills are tall enough to cross the upper windows, which look 10–20° above the horizon. The Research text shade is a little deeper and wider to keep text readable at sunset.
-- [ ] Trailing vines hanging over the mezzanine edge from the ledge planters, swaying with the other plants
-  - Built locally, not live yet. Clumps of strands of different lengths on both ledges; they sway from the edge, so the tips move most.
-- [ ] A few leaves floating on the pool that bob when a click ripple passes under them
-  - Built locally, not live yet. Eight fallen leaves on the part of the pool the cameras can see; each rides a click ripple up and over and tips with the wave. They hold still in Less motion.
+- [x] Trailing vines hanging over the mezzanine edge from the ledge planters, swaying with the other plants
+  - Live. Clumps of strands of different lengths on both ledges; they sway from the edge, so the tips move most.
+- [x] A few leaves floating on the pool that bob when a click ripple passes under them
+  - Live. Eight fallen leaves on the part of the pool the cameras can see; each rides a click ripple up and over and tips with the wave. They hold still in Less motion.
 - [ ] Low mist drifting just above the water at night and when it rains
 - [ ] A plain concrete bench on the deck, for human scale
 
