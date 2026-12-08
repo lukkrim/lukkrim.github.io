@@ -123,8 +123,8 @@ Phase B, baked in Blender (most realistic, bigger download):
 
 The far apartment block reads as a flat grey wall with random lit squares through the narrow bay. Replace it with a San Diego landscape that follows the real sky, and add a few small details that add realism without competing with the particle object.
 
-- [ ] View out: layered San Diego hills instead of the far building. Near: dark Torrey pine and eucalyptus silhouettes; middle: rolling hills; far: a mountain ridge (like the Cuyamaca range) fading into haze; a sky gradient behind that follows San Diego's real sky (orange ridge line at sunset, moonlit blue at night) and a few warm lights of hillside homes after dark
-  - Built locally, not live yet. The far block is gone; the ridge and hills are tall enough to cross the upper windows, which look 10–20° above the horizon. The Research text shade is a little deeper and wider to keep text readable at sunset.
+- [x] View out: layered San Diego hills instead of the far building. Near: dark Torrey pine and eucalyptus silhouettes; middle: rolling hills; far: a mountain ridge (like the Cuyamaca range) fading into haze; a sky gradient behind that follows San Diego's real sky (orange ridge line at sunset, moonlit blue at night) and a few warm lights of hillside homes after dark
+  - Live. The far block is gone; the ridge and hills are tall enough to cross the upper windows, which look 10–20° above the horizon. The Research text shade is a little deeper and wider to keep text readable at sunset.
 - [ ] Trailing vines hanging over the mezzanine edge from the ledge planters, swaying with the other plants
 - [ ] A few leaves floating on the pool that bob when a click ripple passes under them
 - [ ] Low mist drifting just above the water at night and when it rains
