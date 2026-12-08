@@ -66,7 +66,7 @@ strong { font-weight: 500; color: #fff; }
   transition: --shade-l 0.8s, --shade-r 0.8s;
 }
 body[data-active='about'] .shade { --shade-l: 0; --shade-r: 0.8; }
-body[data-active='research'] .shade { --shade-l: 0.86; --shade-l-end: 64%; } /* the tree and the moonlight shafts sit behind this panel */
+body[data-active='research'] .shade { --shade-l: 0.9; --shade-l-end: 80%; } /* the tree and the moonlight shafts sit behind this panel */
 body[data-active='contact'] .shade { --shade-l: 0.15; }
 @property --shade-l { syntax: '<number>'; inherits: true; initial-value: 0.72; }
 @property --shade-r { syntax: '<number>'; inherits: true; initial-value: 0; }

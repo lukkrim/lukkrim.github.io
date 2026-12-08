@@ -403,6 +403,145 @@ const waterShader = {
   `,
 };
 
+/* -------------------------------------------------------- the view out -- */
+// What you see through the openings in the back wall: San Diego hills in
+// layers. Each layer is a flat silhouette (drawn once on a canvas) at its
+// own distance; the colours are worked out from the live sky every frame, so
+// the far ridge fades into the haze and turns orange at sunset.
+
+function silhouetteTexture(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  draw(g, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.NoColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// a smooth or jagged skyline: y (0 = bottom, 1 = top of the canvas) for x in 0..1
+function skyline(seed, base, amp, rough) {
+  const r = mulberry32(seed);
+  const waves = Array.from({ length: 6 }, (_, i) => [r() * 6.28, (i + 1) * (1.3 + r()), amp / (i + 1) ** (rough ? 0.7 : 1.4)]);
+  return (x) => base + waves.reduce((a, [ph, f, A]) => a + A * Math.sin(x * f * 6.28 + ph), 0) + (rough ? (r() - 0.5) * amp * 0.08 : 0);
+}
+
+function buildLandscape(scene, lite) {
+  const layers = [];
+  const add = (tex, w, h, x, yBottom, z, haze, sway = false) => {
+    const mat = new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: tex, alphaTest: 0.5, fog: false });
+    if (sway) {
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = swayTime;
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float uTime;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += sin(uTime * 0.55 + position.x * 0.35) * 0.12 * uv.y * uv.y;');
+      };
+    }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, sway ? 96 : 1, 1), mat);
+    m.position.set(x, yBottom + h / 2, z);
+    scene.add(m);
+    layers.push({ mat, haze });
+    return m;
+  };
+  const swayTime = { value: 0 };
+
+  // far: a mountain ridge (like the Cuyamaca range east of San Diego)
+  const ridge = skyline(203, 0.42, 0.16, true);
+  add(silhouetteTexture(2048, 256, (g, w, h) => {
+    g.beginPath(); g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 2) g.lineTo(x, h * (1 - ridge(x / w)));
+    g.lineTo(w, h); g.fill();
+  }), 420, 130, -50, -12, -135, 0.62);
+
+  // middle: rolling hills, with a few warm lights of homes on their slopes
+  const hills = skyline(117, 0.36, 0.12, false);
+  const HILL_H = 54;
+  add(silhouetteTexture(2048, 256, (g, w, h) => {
+    g.beginPath(); g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 2) g.lineTo(x, h * (1 - hills(x / w)));
+    g.lineTo(w, h); g.fill();
+  }), 220, HILL_H, -6, -6, -72, 0.4);
+  const homes = lite ? 24 : 46;
+  const hp = new Float32Array(homes * 3);
+  const hr = mulberry32(331);
+  for (let i = 0; i < homes; i++) {
+    const u = hr();
+    const top = hills(u) * HILL_H - 6; // world height of the hilltop there
+    hp.set([-6 + (u - 0.5) * 220, -6 + 2 + hr() * Math.max(0.5, top + 6 - 4), -71.6], i * 3);
+  }
+  const homeGeo = new THREE.BufferGeometry();
+  homeGeo.setAttribute('position', new THREE.BufferAttribute(hp, 3));
+  const homeMat = new THREE.PointsMaterial({ color: 0xffc27a, size: 0.55, map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 });
+  scene.add(new THREE.Points(homeGeo, homeMat));
+
+  // Trees along the slope below the terrace: Torrey pines (wide, flat-topped,
+  // windswept crowns) and eucalyptus (tall, loose and ragged). Each crown is
+  // dozens of small leaf clusters on branches, so the edges read as foliage.
+  const treeline = (seed, density, scale) => silhouetteTexture(2048, 320, (g, w, h) => {
+    const r = mulberry32(seed);
+    const ground = (x) => h * (0.9 - 0.05 * Math.sin(x / w * 9.1 + seed) - 0.025 * Math.sin(x / w * 23));
+    g.beginPath(); g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 4) g.lineTo(x, ground(x));
+    g.lineTo(w, h); g.fill();
+    g.lineCap = 'round';
+    for (let x = 4; x < w; x += (10 + r() * 26) / density) {
+      const gy = ground(x), euc = r() < 0.45;
+      const tall = h * scale * (euc ? 0.55 + r() * 0.35 : 0.35 + r() * 0.25);
+      const lean = (r() - 0.5) * (euc ? 0.12 : 0.3);
+      const topX = x + lean * tall, topY = gy - tall;
+      g.strokeStyle = '#fff';
+      g.lineWidth = euc ? 2 : 3;
+      g.beginPath(); g.moveTo(x, gy); g.quadraticCurveTo(x + lean * tall * 0.2, gy - tall * 0.5, topX, topY + tall * (euc ? 0.25 : 0.15)); g.stroke();
+      // crown: branch tips, each carrying a cluster of small blobs
+      const spread = euc ? tall * 0.28 : tall * 0.65, depth = euc ? tall * 0.55 : tall * 0.32;
+      const tips = euc ? 7 + Math.floor(r() * 5) : 9 + Math.floor(r() * 6);
+      for (let k = 0; k < tips; k++) {
+        const tx = topX + (r() - 0.5) * 2 * spread, ty = topY + r() * depth * (euc ? 1 : 0.6) + Math.abs(tx - topX) * (euc ? 0.1 : 0.18);
+        g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(topX + (tx - topX) * 0.15, topY + tall * 0.18); g.lineTo(tx, ty); g.stroke();
+        const n = 10 + Math.floor(r() * 10), rad = euc ? 3.5 + r() * 4 : 4 + r() * 5;
+        for (let q = 0; q < n; q++) {
+          const a = r() * 6.283, d = Math.sqrt(r()) * rad * 2.2;
+          g.beginPath();
+          g.arc(tx + Math.cos(a) * d * 1.3, ty + Math.sin(a) * d * (euc ? 0.9 : 0.55), 1 + r() * (euc ? 2.2 : 2.8), 0, 6.283);
+          g.fill();
+        }
+      }
+    }
+  });
+  add(treeline(91, 0.8, 0.7), 160, 22, -6, -5, -58, 0.3); // a hazier row further back
+  add(treeline(55, 1.0, 0.85), 110, 16, -4, -3, -36, 0.1, true);
+
+  // the sky behind it all: darker overhead, glowing at the horizon
+  const skyU = { uTop: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() } };
+  const skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(700, 260), new THREE.ShaderMaterial({
+    uniforms: skyU,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 uTop, uHorizon; varying vec2 vUv; void main(){ float t = pow(clamp((vUv.y - 0.12) / 0.6, 0.0, 1.0), 0.55); gl_FragColor = vec4(mix(uHorizon, uTop, t), 1.0); }',
+    depthWrite: false,
+  }));
+  skyMesh.position.set(-10, 95, -175);
+  skyMesh.renderOrder = -1;
+  scene.add(skyMesh);
+
+  const dark = new THREE.Color(), hor = new THREE.Color();
+  return {
+    // sky: the live sky colour (skylight), bg: the night/day backdrop colour, lamps: 0 by day, 1 at night
+    update(sky, bg, lamps, t) {
+      swayTime.value = t;
+      hor.copy(sky).multiplyScalar(0.075); // the haze at the horizon: the sky's colour, dimmed
+      dark.copy(bg).multiplyScalar(0.55);
+      skyU.uHorizon.value.copy(hor).multiplyScalar(1.25);
+      skyU.uTop.value.copy(bg);
+      for (const { mat, haze } of layers) mat.color.copy(dark).lerp(hor, haze);
+      homeMat.opacity = 0.9 * Math.max(0, lamps - 0.4) / 0.6;
+    },
+  };
+}
+
 /* ----------------------------------------------------------------- build -- */
 
 export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
@@ -546,33 +685,13 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   // a mezzanine slab across the back, with planters on it
   box(26, 0.6, 3.2, 0, 4.6, -8.6, concrete(6, 1, 0x7d7a74));
 
-  /* the far courtyard behind the back wall: a floor running back, a tall
-     slab in between and an apartment block with a few windows lit */
+  /* beyond the back wall: a terrace with a low parapet, a tall slab and a
+     side wall framing the view, then the San Diego hills (buildLandscape) */
   box(30, 0.36, 18, 0, 0, -20, concrete(6, 4, 0x5f5c57));
   box(3.2, 13, 0.9, -11.2, 6.5, -15.8, concrete(1, 3, 0x7d7a74)); // overlaps the left edge of the view through the opening
   box(0.9, 9, 4, -12.4, 4.5, -17.5, concrete(1, 2, 0x77746e));
-  const blockZ = -25;
-  box(34, 24, 1.2, -4, 12, blockZ, concrete(8, 6, 0x6a6762));
-  for (let x = -18; x <= 10; x += 3.4) box(0.35, 24, 0.9, x, 12, blockZ + 0.9, concrete(1, 6, 0x75726c)); // fins
-  for (let y = 2.6; y < 24; y += 2.6) box(34, 0.22, 0.7, -4, y - 1.4, blockZ + 0.8, concrete(8, 1, 0x726f69)); // floor lines
-  {
-    const winGeo = new THREE.PlaneGeometry(1.6, 1.25);
-    const cells = [];
-    for (let x = -16.3; x <= 9; x += 3.4) for (let y = 1.6; y < 23; y += 2.6) cells.push([x, y]);
-    const winMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const wins = new THREE.InstancedMesh(winGeo, winMat, cells.length);
-    const wr = mulberry32(41), wm = new THREE.Matrix4(), wc = new THREE.Color();
-    cells.forEach(([x, y], i) => {
-      wm.makeTranslation(x, y, blockZ + 0.62);
-      wins.setMatrixAt(i, wm);
-      const v = wr();
-      if (v < 0.13) wc.setRGB(1.5, 0.95, 0.55); // warm lamp
-      else if (v < 0.19) wc.setRGB(0.6, 0.75, 1.2); // a screen
-      else wc.setRGB(0.035, 0.04, 0.05); // dark glass
-      wins.setColorAt(i, wc);
-    });
-    scene.add(wins);
-  }
+  box(30, 1.0, 0.4, 0, 0.5, -28.8, concrete(6, 1, 0x6e6b66)); // parapet at the terrace's far edge
+  group.landscape = buildLandscape(scene, lite);
 
   /* roof with a square skylight over the object */
   const hole = 3.4, roofY = 11, roofT = 0.9;

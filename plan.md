@@ -119,6 +119,17 @@ Phase B, baked in Blender (most realistic, bigger download):
 - [x] Bake the light in separate layers (moonlight/sky, warm lamps, the plinth projector) so the page can still brighten each one live: the plinth glow on the floor and water edge swells during morphs, and day/night still follows San Diego
 - [x] Model the plinth properly in Blender (bevels, an overhanging cap with a shadow line, the lens sunk into a square well) so its baked glow, soft shadow under the lip and bounce light read as real
 
+### Atrium: the view out and a few quiet details
+
+The far apartment block reads as a flat grey wall with random lit squares through the narrow bay. Replace it with a San Diego landscape that follows the real sky, and add a few small details that add realism without competing with the particle object.
+
+- [ ] View out: layered San Diego hills instead of the far building. Near: dark Torrey pine and eucalyptus silhouettes; middle: rolling hills; far: a mountain ridge (like the Cuyamaca range) fading into haze; a sky gradient behind that follows San Diego's real sky (orange ridge line at sunset, moonlit blue at night) and a few warm lights of hillside homes after dark
+  - Built locally, not live yet. The far block is gone; the ridge and hills are tall enough to cross the upper windows, which look 10–20° above the horizon. The Research text shade is a little deeper and wider to keep text readable at sunset.
+- [ ] Trailing vines hanging over the mezzanine edge from the ledge planters, swaying with the other plants
+- [ ] A few leaves floating on the pool that bob when a click ripple passes under them
+- [ ] Low mist drifting just above the water at night and when it rains
+- [ ] A plain concrete bench on the deck, for human scale
+
 ## Needs something from me
 
 - [x] Résumé PDF at `shared/samson-wan-resume.pdf` (phone number removed), linked from the atrium's Contact and the room's contact window and ★ links

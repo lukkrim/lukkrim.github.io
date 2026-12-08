@@ -127,6 +127,7 @@ export function createSky(atrium, scene, renderer, { onLabel } = {}) {
     }
     L.rain.color.copy(now.shaft).lerp(new THREE.Color(0.7, 0.78, 0.95), 0.5);
     atrium.sky.material.color.copy(now.sky);
+    if (atrium.landscape) atrium.landscape.update(now.sky, now.bg, now.lamps, performance.now() / 1000);
     atrium.shaft.uColor.value.copy(now.shaft);
     atrium.shaft.uStrength.value = now.shaftK * intro * glass;
     if (atrium.glassPane) atrium.glassPane.emissive.copy(now.sky).multiplyScalar(0.05);

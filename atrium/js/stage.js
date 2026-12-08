@@ -70,7 +70,7 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   scene.background = new THREE.Color(0x05070b);
   scene.fog = new THREE.FogExp2(0x141b28, 0.03);
 
-  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 90);
+  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 260); // far enough for the hills
   camera.position.set(0, 1.6, 14);
 
   const atrium = buildAtrium(scene, { lite, reduced });
