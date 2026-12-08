@@ -175,7 +175,7 @@ function leafTexture() {
 // up, tapering to a point and curling back at the tip. Local +Y runs from
 // the stalk to the tip; uv.y does the same, so the shader knows how far
 // along the blade a vertex is.
-function leafGeometry() {
+function leafGeometry(floating = false) {
   const geo = new THREE.PlaneGeometry(1, 1, 2, 8);
   const p = geo.attributes.position, uv = geo.attributes.uv;
   for (let i = 0; i < p.count; i++) {
@@ -183,7 +183,8 @@ function leafGeometry() {
     const w = 0.16 * Math.pow(Math.sin(Math.PI * Math.pow(v, 0.75)), 0.85);
     const x = u * 2 * w;
     const y = v * 0.62;
-    const z = Math.abs(u) * 2 * w * 0.45 - v * v * 0.16;
+    // a floating leaf rests on the water: edges and tip curl up, not down
+    const z = floating ? Math.abs(u) * 2 * w * 0.3 + v * v * 0.05 : Math.abs(u) * 2 * w * 0.45 - v * v * 0.16;
     p.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
@@ -999,6 +1000,95 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   leaves.receiveShadow = leaves.castShadow = !lite;
   scene.add(leaves, stalks);
 
+  /* Trailing vines: strands from the ledge planters that run to the
+     mezzanine's front edge, curl over it and hang down. They sway from the
+     edge like a pendulum, so the lowest leaves move the most. */
+  {
+    const vr = mulberry32(29);
+    const EDGE_Z = -6.98, TOP = 4.92;
+    const strands = [];
+    for (const side of [-1, 1]) {
+      // a few clumps along each planter, one to three strands in each
+      const clumps = lite ? 3 : 5;
+      for (let c = 0; c < clumps; c++) {
+        const cx = side * 6.4 + ((c + 0.5) / clumps - 0.5) * 3.8 + (vr() - 0.5) * 0.6;
+        const n = 1 + Math.floor(vr() * (lite ? 2 : 3));
+        for (let i = 0; i < n; i++) {
+          strands.push({
+            x: cx + (vr() - 0.5) * 0.5,
+            len: 0.35 + Math.pow(vr(), 1.6) * 2.3, // mostly short, a few long ones
+            phase: vr() * 6.28, drift: (vr() - 0.5) * 0.5,
+            wob: 0.02 + vr() * 0.04, out: 0.04 + vr() * 0.12,
+          });
+        }
+      }
+    }
+    const path = (st) => {
+      const out = [
+        new THREE.Vector3(st.x - st.drift * 0.4, TOP, EDGE_Z - 0.45),
+        new THREE.Vector3(st.x - st.drift * 0.1, TOP + 0.02, EDGE_Z - 0.06),
+        new THREE.Vector3(st.x, TOP - 0.05, EDGE_Z + 0.05),
+      ];
+      for (let d = 0.09 + vr() * 0.04; d < st.len; d += 0.08 + vr() * 0.06) {
+        const k = d / st.len;
+        out.push(new THREE.Vector3(
+          st.x + st.drift * k * k + Math.sin(d * 4 + st.phase) * st.wob,
+          TOP - 0.05 - d,
+          EDGE_Z + 0.07 + st.out * Math.sin(k * 2.4),
+        ));
+      }
+      return out;
+    };
+    const paths = strands.map(path);
+    const segCount = paths.reduce((n, pts) => n + pts.length - 1, 0);
+    const leafCount = paths.reduce((n, pts) => n + pts.length - 2, 0);
+    const vineStemGeo = new THREE.CylinderGeometry(0.006, 0.006, 1, 4, 1, true);
+    vineStemGeo.translate(0, 0.5, 0);
+    const vineStems = new THREE.InstancedMesh(vineStemGeo, stalkMat, segCount);
+    const vineLeaves = new THREE.InstancedMesh(leafGeometry(), leafMat, leafCount);
+    const stemAttr = new Float32Array(segCount * 2), leafAttr = new Float32Array(leafCount * 2);
+    let si = 0, li = 0;
+    const FACE = new THREE.Vector3(0, 0.35, 1).normalize(); // leaves turn out into the room
+    paths.forEach((pts, n) => {
+      const ph = strands[n].phase;
+      for (let j = 0; j < pts.length - 1; j++) {
+        dir.subVectors(pts[j + 1], pts[j]);
+        const len = dir.length();
+        q.setFromUnitVectors(UP, dir.normalize());
+        m.compose(pts[j], q, sc.set(1, len, 1));
+        vineStems.setMatrixAt(si, m);
+        col.setHSL(0.22, 0.3, 0.1);
+        vineStems.setColorAt(si, col);
+        stemAttr.set([TOP, ph], si * 2);
+        si++;
+      }
+      for (let j = 2; j < pts.length; j++) {
+        // leaves turn every which way round the stem, smaller toward the tip;
+        // some nodes are bare
+        if (vr() < 0.22) continue;
+        const k = (j - 2) / Math.max(1, pts.length - 3);
+        const around = vr() * 6.28;
+        Y.set(Math.cos(around) * 0.8, -0.35 - vr() * 0.6, 0.25 + Math.abs(Math.sin(around)) * 0.6).normalize();
+        Z.copy(FACE).applyAxisAngle(UP, (vr() - 0.5) * 1.4);
+        Z.addScaledVector(Y, -Z.dot(Y)).normalize();
+        X.crossVectors(Y, Z).normalize();
+        const s = (0.26 + vr() * 0.2) * (1 - k * 0.4);
+        m.makeBasis(X.multiplyScalar(s), Y.multiplyScalar(s), Z.multiplyScalar(s)).setPosition(pts[j]);
+        vineLeaves.setMatrixAt(li, m);
+        col.setHSL(0.24 + vr() * 0.08, 0.3 + vr() * 0.2, 0.08 + vr() * 0.09);
+        vineLeaves.setColorAt(li, col);
+        leafAttr.set([TOP, ph], li * 2);
+        li++;
+      }
+    });
+    vineLeaves.count = li;
+    vineStems.geometry.setAttribute('aPlant', new THREE.InstancedBufferAttribute(stemAttr, 2));
+    vineLeaves.geometry.setAttribute('aPlant', new THREE.InstancedBufferAttribute(leafAttr, 2));
+    vineStems.frustumCulled = vineLeaves.frustumCulled = false;
+    vineLeaves.receiveShadow = !lite;
+    scene.add(vineStems, vineLeaves);
+  }
+
   /* The tree in the back-left planter, grown in Blender (blender/
      build_atrium.py): a bark mesh, and its leaves placed where Blender put
      them but drawn here with the same swaying leaf as the other plants. */
@@ -1218,6 +1308,65 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     }
     ring.visible = any;
   };
+
+  /* A few fallen leaves floating on the pool. They turn very slowly and ride
+     each click ripple as it passes under them: up, over and back down,
+     tipping with the slope of the wave. */
+  {
+    // (from the usual low viewpoints the front coping hides the water nearer than z ≈ 2.5)
+    const spots = [[-3.6, 1.5], [-2.0, 1.9], [1.9, 1.7], [3.5, 0.6], [-3.9, -1.2], [1.4, -2.4], [3.9, -2.2], [-2.2, -2.6]];
+    const fr = mulberry32(83);
+    const floatMat = new THREE.MeshStandardMaterial({ map: leafTexture(), roughness: 0.45, side: THREE.DoubleSide });
+    const floaters = new THREE.InstancedMesh(leafGeometry(true), floatMat, spots.length);
+    const items = spots.map(([x, z]) => ({ x, z, r: Math.hypot(x, z), yaw: fr() * 6.28, s: 0.48 + fr() * 0.22, ph: fr() * 6.28, spin: (fr() - 0.5) * 0.04 }));
+    const fc = new THREE.Color();
+    items.forEach((_, i) => {
+      // fallen leaves: from tired green to yellow-brown
+      fc.setHSL(0.07 + fr() * 0.16, 0.4 + fr() * 0.2, 0.16 + fr() * 0.12);
+      floaters.setColorAt(i, fc);
+    });
+    floaters.frustumCulled = false;
+    floaters.receiveShadow = !lite;
+    scene.add(floaters);
+    // the height of the click ripples at distance r from the plinth: each is
+    // a short wave train trailing just behind its bright leading ring
+    const wave = (r) => {
+      let h = 0;
+      for (let i = 0; i < MAX_RIPPLES; i++) {
+        const R = rippleVals[i].x, st = rippleVals[i].y;
+        if (st < 0.001) continue;
+        const g = 0.2 + 0.07 * R, d = r - R; // same spacing as rippleGap()
+        if (d > 0.3 * g) continue;
+        h += st * Math.sin(6.283 * d / g) * Math.exp(-((d + g) * (d + g)) / (2.4 * g * g));
+      }
+      return h;
+    };
+    const AMP = 0.045;
+    const fm = new THREE.Matrix4(), fq = new THREE.Quaternion(), ft = new THREE.Quaternion(), fe = new THREE.Euler(), fp = new THREE.Vector3(), fs = new THREE.Vector3(), fa = new THREE.Vector3();
+    let floatLast = 0;
+    const floatPrev = group.update;
+    group.update = (t) => {
+      floatPrev(t);
+      const dt = Math.min(0.05, Math.max(0, t - floatLast));
+      floatLast = t;
+      const live = swayAmt.value; // 0 in "less motion"
+      items.forEach((it, i) => {
+        it.yaw += it.spin * dt * live;
+        const h = wave(it.r);
+        const slope = (wave(it.r + 0.03) - wave(it.r - 0.03)) / 0.06;
+        fp.set(it.x, 0.012 + AMP * h + Math.sin(t * 0.9 + it.ph) * 0.003 * live, it.z);
+        fe.set(-Math.PI / 2, it.yaw, 0, 'YXZ');
+        fq.setFromEuler(fe);
+        // tip about the line across the wave front
+        fa.set(-it.z / it.r, 0, it.x / it.r);
+        ft.setFromAxisAngle(fa, -Math.atan(AMP * slope) * 1.6);
+        fq.premultiply(ft);
+        fm.compose(fp, fq, fs.setScalar(it.s));
+        floaters.setMatrixAt(i, fm);
+      });
+      floaters.instanceMatrix.needsUpdate = true;
+    };
+  }
 
   // handles the sky code (sky.js) adjusts for time of day and weather
   /* shafts of moonlight in the haze, along the key light's direction */
