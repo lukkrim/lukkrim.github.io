@@ -178,6 +178,71 @@ Phones, keyboard, loading and sharing:
 - [x] Daytime: more shade behind the About text and the small labels
 - [x] New share picture for the atrium (the old one showed the ringed moon and the old building)
 
+### Overnight review, 2026-12-23
+
+Four more reviews (atrium code, atrium look, lofi room, first-time visitor), plus a separate bug and phone-speed pass in Airmail. Items are marked "built locally, not live yet" until they are pushed.
+
+Lofi room, bugs:
+- [ ] If the 3D code can't load, the whole page below stays invisible; show the text instead *(built locally, not live yet)*
+- [ ] On a very slow connection the first screen goes blank and the keyboard shortcuts die once the code arrives *(built locally, not live yet)*
+- [ ] Links to a section (`/room/#research`) always open at the top *(built locally, not live yet)*
+- [ ] Cmd+M (minimize) starts the music; Cmd/Alt+arrow also turns the room *(built locally, not live yet)*
+- [ ] Load a smaller three.js file, and the code files in parallel *(built locally, not live yet)*
+- [ ] Speech bubbles get squashed and run off the screen on phones *(built locally, not live yet)*
+
+Lofi room, using it:
+- [ ] Phones: the music button and the atrium/room switch cover text while reading *(built locally, not live yet)*
+- [ ] Phones: links to the sections near the top (the only menu sits below everything), a shorter page, and Contact last *(built locally, not live yet)*
+- [ ] Laptops: keep the links window in view while reading, not the weather box *(built locally, not live yet)*
+- [ ] Phones get a hint that things can be tapped; bigger click areas on the thin props; the whole laptop is clickable *(built locally, not live yet)*
+- [ ] The window's label says what clicking does ("skip ahead in time") *(built locally, not live yet)*
+- [ ] Keyboard and screen readers: real section headings, a list of buttons for the things in the room, no jump past the first screen *(built locally, not live yet)*
+- [ ] Take "samson.dev" out of the room (I don't own that address) *(built locally, not live yet)*
+
+Lofi room, the picture:
+- [ ] The lamp no longer hides the cat, and the curtain no longer hides the moon and the sunset sun *(built locally, not live yet)*
+- [ ] Soft shadows where furniture meets the floor; sunrise and sunset look different from each other *(built locally, not live yet)*
+- [ ] A patch of window light on the floor that follows the time of day and the curtains *(built locally, not live yet)*
+- [ ] Real San Diego rain in the window by day (night keeps its cozy rain) *(built locally, not live yet)*
+
+Atrium, using it:
+- [ ] An opened role fades out while it is still being read, worst on phones; long blocks should only fade at the edges *(built locally, not live yet)*
+- [ ] Project pages scroll when they don't fit (short laptop windows, 150% zoom) *(built locally, not live yet)*
+- [ ] Project pages: the project's name is the heading and the browser tab's title *(built locally, not live yet)*
+- [ ] First screen says I'm open to internships and research; its third link goes to my experience *(built locally, not live yet)*
+- [ ] A résumé link under "Where I've worked."; Contact's links clear the bottom bar on phones *(built locally, not live yet)*
+- [ ] Contact, tags and Community text are readable at midday *(built locally, not live yet)*
+- [ ] Screen readers hear which project "View project" opens and when the project changes; the page behind an open project is switched off; job titles are headings *(built locally, not live yet)*
+- [ ] Course names instead of bare course codes *(built locally, not live yet)*
+
+Atrium, bugs and speed:
+- [ ] Every switch to another tab and back adds one more drawing loop, so the page gets heavier each time *(built locally, not live yet)*
+- [ ] A slow or blocked Google Fonts leaves the page blank; load the fonts beside the page instead of in front of it *(built locally, not live yet)*
+- [ ] Low Power Mode (30 frames a second) permanently drops the scene to a blurry resolution *(built locally, not live yet)*
+- [ ] Back from the lofi room can bounce straight back to the room *(built locally, not live yet)*
+- [ ] A shape can freeze half-broken when a project is opened, or a section clicked, in the middle of a morph *(built locally, not live yet)*
+- [ ] `/#work` (used by the 404 page) opens on a half-broken shape *(built locally, not live yet)*
+- [ ] Phones: the scene is stretched while the browser toolbar shows, and rebuilt each time it hides *(built locally, not live yet)*
+- [ ] Back after "Next project" lands on the wrong project; resizing can leave the wrong section active *(built locally, not live yet)*
+- [ ] One failed weather check no longer stops the rain for 15 minutes *(built locally, not live yet)*
+- [ ] Lighter: smaller three.js file, simpler tree leaves (about 130,000 fewer triangles a frame), baked files start loading at once, no wasted shadows, and phones stop drawing the scene behind an open project *(built locally, not live yet)*
+
+Atrium, the picture (what the reference reel has that ours lacks):
+- [ ] The glowing object lights the room: its colour falls on the concrete, canopy and leaves, and a click flashes it *(built locally, not live yet)*
+- [ ] Sun or moonlight through leaves on the blank wall right of the canopy (desktop) *(built locally, not live yet)*
+- [ ] Shapes have a bright near side and a dimmer far side, with richer colours instead of clipping to white *(built locally, not live yet)*
+- [ ] A dotted light panel under the canopy that takes each shape's colour *(built locally, not live yet)*
+- [ ] Research: a net with fewer nodes and clear links instead of a fuzzy ball *(built locally, not live yet)*
+- [ ] About: real continents on the globe, so China → Brooklyn → San Diego can be read *(built locally, not live yet)*
+- [ ] Contact: show the whole envelope and the courtyard instead of bare floor; no wall drip marks on the floor *(built locally, not live yet)*
+- [ ] Midday: calmer light shaft and leaves, so it looks like sun rather than glare *(built locally, not live yet)*
+- [ ] Phones: brighter shapes and a softer shaft *(built locally, not live yet)*
+
+Project pages, both versions:
+- [ ] Truer, more specific text, with a short "How it works" list where the repo backs it up *(built locally, not live yet)*
+- [ ] Sharper, current screenshots (1440x900): Lakeside's terrace, an Airmail flight, the busy hour on the bike map *(built locally, not live yet)*
+- [ ] Say that Fire Footprint covers Southern California and was a team project; stop listing Blender for Airmail *(built locally, not live yet)*
+
 ## Needs something from me
 
 - [x] Résumé PDF at `shared/samson-wan-resume.pdf` (phone number removed), linked from the atrium's Contact and the room's contact window and ★ links
@@ -187,7 +252,11 @@ Phones, keyboard, loading and sharing:
 - [ ] Research status: what has been run so far, if anything
 - [ ] Check the honors wording: "Magna Cum Laude" is listed before the June 2027 graduation, and "Provost Honor(s)" is spelled two ways
 - [ ] Résumé: no GitHub or website link, no projects, a generic summary, a "Google Docs" skill line, and the 2025 JD role splits across two pages (I only have the PDF here, so this needs the source file)
-- [ ] Airmail: list the bugs I've hit, then do a bug-fix and phone-speed pass in the airmail folder
+- [ ] Internships: which term, what kind of role and where, so the first screen can say it
+- [ ] The room's status box: is any BabyLM training running yet? (It now says "babylm research", which is safe either way)
+- [ ] Bikewatching is a guided class lab and the weakest project: keep it, or show four projects? Its Boston bike-lane file has also gone offline (a copy is already in the repo, so it's a one-line fix there)
+- [ ] The room's skills list "Google Sheets", which undersells the rest: take it out?
+- [x] Airmail: a bug-fix and phone-speed pass (live since 2026-12-23): no more frozen picture, midnight and two-tab mix-ups fixed, about a fifth of the draw calls. Still worth doing: play it on a real phone and list anything that feels wrong
 
 ## Ideas
 

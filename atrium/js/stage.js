@@ -44,20 +44,32 @@ export const PRESETS = {
   research: { pos: [-2.8, 2.2, 9.0], look: [0, 3.1, 0], shift: 0.2, shiftY: 0.04 },
   about: { pos: [1.5, 2.8, 10.4], look: [0, 3.2, 0], shift: -0.28, shiftY: 0.04 },
   experience: { pos: [3.4, 1.1, 9.4], look: [0, 3.3, 0], shift: 0.22, shiftY: 0.04 },
-  contact: { pos: [0, 2.6, 17.5], look: [0, 2.4, 0], shift: 0, shiftY: 0.29 },
+  contact: { pos: [0, 1.7, 15.6], look: [0, 2.55, 0], shift: 0, shiftY: 0.22 },
   detail: { pos: [1.2, 2.0, 7.8], look: [0, 3.1, 0], shift: 0.1, shiftY: 0.04 },
 };
 
 export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance',
+      // no real graphics chip: the plain page is better than a slideshow
+      failIfMajorPerformanceCaveat: true });
   } catch (err) {
     return null;
   }
   const maxDpr = lite ? 1.5 : 2;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxDpr));
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  // The size of the canvas, not of the window: on phones the window shrinks and
+  // grows with the browser's toolbar while the canvas (100vh) stays put.
+  const view = { w: 1, h: 1 };
+  function measure() {
+    const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
+    const changed = w !== view.w || h !== view.h;
+    view.w = w; view.h = h;
+    return changed;
+  }
+  measure();
+  renderer.setSize(view.w, view.h, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   // shadows from the key light: the building never moves, so the shadow map
@@ -65,13 +77,12 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   renderer.shadowMap.enabled = !lite;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.needsUpdate = true;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x05070b);
   scene.fog = new THREE.FogExp2(0x141b28, 0.03);
 
-  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 260); // far enough for the hills
+  const camera = new THREE.PerspectiveCamera(40, view.w / view.h, 0.1, 260); // far enough for the hills
   camera.layers.enable(1); // things the pool doesn't mirror (the mist)
   camera.position.set(0, 1.6, 14);
 
@@ -87,7 +98,7 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   // post
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.6, 0.5, 0.38);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(view.w, view.h), 0.6, 0.5, 0.38);
   // The glow is about half the cost of a frame. It is soft anyway, so phones
   // draw it at half size, and a slow laptop steps down to that first.
   let bloomScale = lite ? 0.5 : 1;
@@ -124,16 +135,15 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   }
 
   function resize() {
-    const w = window.innerWidth, h = window.innerHeight;
-    renderer.setSize(w, h, false);
-    composer.setSize(w, h);
-    camera.aspect = w / h;
+    renderer.setSize(view.w, view.h, false);
+    composer.setSize(view.w, view.h);
+    camera.aspect = view.w / view.h;
     camera.updateProjectionMatrix();
   }
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', () => { if (measure()) resize(); });
 
   window.addEventListener('pointermove', (e) => {
-    pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    pointer.set((e.clientX / view.w) * 2 - 1, -(e.clientY / view.h) * 2 + 1);
     pointerActive = e.pointerType === 'mouse' ? 1 : 0.6;
   });
   document.addEventListener('pointerleave', () => { pointerActive = 0; });
@@ -164,7 +174,8 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     pendingPreset = null;
     preset = PRESETS[section] ?? preset;
     scrubWanted = false;
-    if (particles.shape !== at.shape) particles.setShape(at.shape, at.tint);
+    // (also when it's the nearer shape already, but still half broken apart)
+    if (particles.shape !== at.shape || particles.whole === false) particles.setShape(at.shape, at.tint);
     return true;
   }
   function endTravel() {
@@ -234,8 +245,8 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     const s = particles.points.scale.x * 1.55;
     hitE.copy(camera.up).applyQuaternion(camera.quaternion).multiplyScalar(s).add(hitC);
     hitC.project(camera); hitE.project(camera);
-    const cx = (hitC.x * 0.5 + 0.5) * window.innerWidth, cy = (-hitC.y * 0.5 + 0.5) * window.innerHeight;
-    const ey = (-hitE.y * 0.5 + 0.5) * window.innerHeight, ex = (hitE.x * 0.5 + 0.5) * window.innerWidth;
+    const cx = (hitC.x * 0.5 + 0.5) * view.w, cy = (-hitC.y * 0.5 + 0.5) * view.h;
+    const ey = (-hitE.y * 0.5 + 0.5) * view.h, ex = (hitE.x * 0.5 + 0.5) * view.w;
     const r = Math.hypot(ex - cx, ey - cy);
     return Math.hypot(x - cx, y - cy) < r;
   }
@@ -260,7 +271,7 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     anchor.set(local[0], local[1], local[2]);
     particles.points.localToWorld(anchor);
     anchor.project(camera);
-    return { x: (anchor.x * 0.5 + 0.5) * window.innerWidth, y: (-anchor.y * 0.5 + 0.5) * window.innerHeight };
+    return { x: (anchor.x * 0.5 + 0.5) * view.w, y: (-anchor.y * 0.5 + 0.5) * view.h };
   }
 
   const clock = new THREE.Clock();
@@ -269,25 +280,44 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   const narrow = () => stacked.matches;
 
   let simTime = 0;
-  let shadowFrame = 0;
+  let covered = false; // a project page is open
+  let rafId = 0; // one loop only, however often the tab is hidden and shown
+  function loop() { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(frame); }
   function frame() {
     if (!running) return;
     const raw = clock.getDelta();
     adaptResolution(raw);
     step(Math.min(raw, 0.05));
-    requestAnimationFrame(frame);
+    loop();
   }
 
   // If the machine can't keep up (average frame slower than ~45 FPS), first
   // draw the glow at half size, then refresh the pool's reflection every
   // other frame, then render fewer pixels. Only ever steps down, 0.25 at a time, never below 1x.
+  // It takes two slow stretches in a row, and before the first step it draws nothing for ten
+  // frames: if those are slow too, the browser is holding the page at 30 frames a second
+  // (Low Power Mode) and a blurrier picture wouldn't help, so the quality stays.
   let perfTime = 0, perfFrames = 0, settled = 0, reflectHalved = false;
+  let slowInRow = 0, probing = 0, paced = null; // paced: is it the browser setting the pace?
+  const probe = [];
   function adaptResolution(raw) {
-    if (intro < 1 || raw > 0.25) return; // ignore loading and tab switches
+    if (paced || intro < 1 || raw > 0.25) return; // ignore loading and tab switches
+    if (probing) {
+      probe.push(raw);
+      if (--probing) return;
+      const rest = probe.slice(4).sort((a, b) => a - b); // the first few still wait for old frames
+      paced = rest[rest.length >> 1] > 1 / 45;
+      perfTime = 0; perfFrames = 0;
+      return;
+    }
     perfTime += raw; perfFrames++;
     if (perfTime < 1.5) return;
     const avg = perfTime / perfFrames;
     perfTime = 0; perfFrames = 0;
+    slowInRow = avg > 1 / 45 ? slowInRow + 1 : 0;
+    if (slowInRow < 2) return;
+    if (paced === null) { probe.length = 0; probing = 10; return; }
+    slowInRow = 1; // each further step waits for one more slow stretch
     if (avg > 1 / 45 && bloomScale === 1 && bloom.enabled) {
       bloomScale = 0.5;
       resize();
@@ -353,7 +383,7 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     cam.shiftY += (shiftY - cam.shiftY) * k;
     camera.position.copy(cam.pos);
     camera.lookAt(cam.look);
-    const w = window.innerWidth, h = window.innerHeight;
+    const { w, h } = view;
     camera.setViewOffset(w, h, -cam.shift * w, cam.shiftY * h, w, h);
 
     // pointer ray for parting the particles: follows the cursor closely
@@ -386,7 +416,7 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     }
     particles.uniforms.uBurst.value = burst;
     gainPulse = Math.max(0, gainPulse - dt * 1.4);
-    particles.uniforms.uGain.value = (calm ? 0.78 : 0.6) + gainPulse * 0.12;
+    particles.uniforms.uGain.value = ((calm ? 0.78 : 0.6) + gainPulse * 0.12) * (lite ? 1.9 : 1); // phones have fewer particles
 
     const dpr = renderer.getPixelRatio();
     particles.uniforms.uSize.value = (narrow() ? 36 : 44) * dpr;
@@ -395,22 +425,27 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     // the plinth's beam brightens while the shape is mid-morph (or thrown apart)
     const mix = Math.min(1, Math.max(0, particles.uniforms.uMix.value));
     atrium.setProjector(Math.max(Math.sin(Math.PI * mix) * Math.min(1, particles.uniforms.uSwirl.value + 0.5), Math.max(0, burst), gainPulse));
+    atrium.setObject(particles.uniforms.uColor.value, burst); // the shape's own light on the room
     atrium.update(t);
     film.uniforms.uTime.value = t;
 
-    // the building's shadows are drawn during the first few frames, then kept
-    if (shadowFrame < 3) { renderer.shadowMap.needsUpdate = true; shadowFrame++; }
-    if (worthDrawing(t)) composer.render();
+    // the building's shadows are drawn once, then kept; the atrium says when they need it
+    if (atrium.shadowsStale) { renderer.shadowMap.needsUpdate = true; atrium.shadowsStale = false; }
+    // on phones an open project page covers the scene, so it isn't drawn once the shape has settled
+    const hiddenBehind = covered && narrow() && particles.settled;
+    if (!probing && !hiddenBehind && worthDrawing(t)) composer.render();
     if (onFrame) onFrame(t);
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { running = false; } else if (!running) { running = true; clock.getDelta(); requestAnimationFrame(frame); }
+    if (document.hidden) { running = false; cancelAnimationFrame(rafId); }
+    else if (!running) { running = true; clock.getDelta(); loop(); }
   });
 
   return {
     phase,
-    start() { requestAnimationFrame(frame); },
+    start() { loop(); },
+    setCovered(on) { covered = on; },
     startIntro,
     setPreset,
     // timed morph to one shape, ignoring scroll (project detail view)

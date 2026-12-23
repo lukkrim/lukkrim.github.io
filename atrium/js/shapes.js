@@ -2,6 +2,7 @@
 // Float32Array(count * 3), centred on the origin and roughly 3.5 units tall.
 // The first DUST_SHARE of every shape is the same loose dust, so the dust
 // stays put while the shape itself re-forms.
+import { isLand } from './land-mask.js';
 
 const TAU = Math.PI * 2;
 const DUST_SHARE = 0.06;
@@ -339,9 +340,9 @@ function bike(count) {
 /* --------------------------------------------------- research: a small net -- */
 
 function net(count) {
-  const layers = [5, 8, 11, 8, 5];
+  const layers = [4, 6, 8, 6, 4];
   const nodes = layers.map((n, L) => {
-    const x = -2 + L * 1.0, rad = 0.25 + n * 0.085;
+    const x = -2 + L * 1.0, rad = 0.35 + n * 0.115;
     return Array.from({ length: n }, (_, j) => {
       const a = (j / n) * TAU + L * 0.3;
       return [x, Math.cos(a) * rad, Math.sin(a) * rad];
@@ -350,14 +351,17 @@ function net(count) {
   const node = (r) => {
     const L = Math.floor(r() * layers.length), c = nodes[L][Math.floor(r() * layers[L])];
     tag = L <= 1 ? 0 : L === 2 ? 1 : 2;
-    const d = unit(r), rad = 0.075 * (0.85 + r() * 0.3);
+    const d = unit(r), rad = 0.085 * (0.85 + r() * 0.3);
     return [c[0] + d[0] * rad, c[1] + d[1] * rad, c[2] + d[2] * rad];
   };
   const edge = (r) => {
     const L = Math.floor(r() * (layers.length - 1));
-    const a = nodes[L][Math.floor(r() * layers[L])], b = nodes[L + 1][Math.floor(r() * layers[L + 1])];
+    // each node joins only the three nearest it in the next layer: with every
+    // node joined to every other, the lines merged into a haze
+    const i = Math.floor(r() * layers[L]), n = layers[L + 1];
+    const j = (Math.floor((i / layers[L]) * n) + Math.floor(r() * 3)) % n;
     tag = L === 0 ? 0 : L === layers.length - 2 ? 2 : 1;
-    return onSegment(r, a, b, 0.004);
+    return onSegment(r, nodes[L][i], nodes[L + 1][j], 0.004);
   };
   const pulse = (r) => {
     const p = edge(r);
@@ -365,7 +369,7 @@ function net(count) {
     const j = inBall(r, 0.03);
     return [p[0] + j[0], p[1] + j[1], p[2] + j[2]];
   };
-  return build(count, 71, weighted([[0.34, node], [0.54, edge], [0.12, pulse]]), (p) => rotate(p, 0.15, 0.62, 0), true);
+  return build(count, 71, weighted([[0.3, node], [0.6, edge], [0.1, pulse]]), (p) => rotate(p, 0.15, 0.62, 0), true);
 }
 
 /* ------------------------------------------------------ about: the globe -- */
@@ -383,24 +387,28 @@ function globe(count) {
     const dot = Math.min(1, A[0] * B[0] + A[1] * B[1] + A[2] * B[2]);
     const om = Math.acos(dot), so = Math.sin(om);
     const k1 = Math.sin((1 - t) * om) / so, k2 = Math.sin(t * om) / so;
-    const alt = R * (1 + 0.28 * Math.sin(Math.PI * t));
-    return [(A[0] * k1 + B[0] * k2) * alt, (A[1] * k1 + B[1] * k2) * alt, (A[2] * k1 + B[2] * k2) * alt].map((v) => v + gauss(r) * 0.006);
-  };
-  const lattice = (r) => {
-    const lat = (Math.round((r() * 2 - 1) * 15) / 15) * 84;
-    const steps = Math.max(8, Math.round(64 * Math.cos((lat * Math.PI) / 180)));
-    const lon = (Math.floor(r() * steps) / steps) * 360;
-    const p = ll(lat, lon);
-    return p.map((v) => v + gauss(r) * 0.008);
+    const alt = R * (1 + 0.2 * Math.sin(Math.PI * t));
+    return view([(A[0] * k1 + B[0] * k2) * alt, (A[1] * k1 + B[1] * k2) * alt, (A[2] * k1 + B[2] * k2) * alt].map((v) => v + gauss(r) * 0.004));
   };
   const marker = (r) => {
     const c = cities[Math.floor(r() * 3)];
-    if (r() < 0.45) { const p = ll(c[0], c[1], R * (1 + r() * 0.3)); return p.map((v) => v + gauss(r) * 0.006); }
-    return ll(c[0] + gauss(r) * 1.3, c[1] + gauss(r) * 1.3, R * 1.004);
+    return view(ll(c[0] + gauss(r) * 1.3, c[1] + gauss(r) * 1.3, R * 1.01));
   };
   // turn the globe so the North Pacific faces the camera and all three cities show
   const view = (p) => rotate(rotate(p, 0, (148 * Math.PI) / 180, 0), (52 * Math.PI) / 180, 0, 0);
-  return build(count, 81, weighted([[0.62, lattice], [0.1, marker], [0.14, arc(cities[0], cities[1])], [0.14, arc(cities[1], cities[2])]]), view);
+  const isCoast = (lat, lon) => !isLand(lat + 2, lon) || !isLand(lat - 2, lon) || !isLand(lat, lon + 2.6) || !isLand(lat, lon - 2.6);
+  // bright coastlines, dimmer land and a trace of sea, on the side facing us
+  const ground = (r) => {
+    for (;;) {
+      const lat = (Math.asin(r() * 2 - 1) * 180) / Math.PI, lon = r() * 360 - 180;
+      if (r() > (!isLand(lat, lon) ? 0.056 : isCoast(lat, lon) ? 1 : 0.42)) continue;
+      const p = view(ll(lat, lon)), facing = p[2] / R;
+      // a shell of points piles up at its edge; thin it there (as for the moon)
+      if (facing < -0.05 || r() > 0.35 + 0.65 * facing) continue;
+      return p.map((v) => v + gauss(r) * 0.004);
+    }
+  };
+  return build(count, 81, weighted([[0.85, ground], [0.05, marker], [0.05, arc(cities[0], cities[1])], [0.05, arc(cities[1], cities[2])]]));
 }
 
 /* -------------------------------------------- experience: stacked windows -- */

@@ -5,6 +5,9 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mulberry32 } from './shapes.js';
+
+const OBJECT_Y = '2.6'; // height of the glowing object (a string: it also goes into the shaders)
 
 /* ------------------------------------------------------- baked concrete -- */
 // On desktop the concrete is replaced by one mesh baked in Blender (see
@@ -20,8 +23,76 @@ const BAKED = {
   tree: new URL('../assets/atrium-tree.glb', import.meta.url).href,
   leaves: new URL('../assets/atrium-tree-leaves.json', import.meta.url).href,
 };
-function bakedMaterial(albedoMap, floorMap, lightmap, scale) {
+const wantBaked = !new URLSearchParams(location.search).has('nobake');
+const downloads = {
+  concrete: () => Promise.all([
+    new GLTFLoader().loadAsync(BAKED.mesh),
+    new THREE.TextureLoader().loadAsync(BAKED.map),
+    fetch(BAKED.info).then((r) => r.json()),
+  ]),
+  tree: () => Promise.all([
+    new GLTFLoader().loadAsync(BAKED.tree),
+    fetch(BAKED.leaves).then((r) => r.json()),
+  ]),
+};
+const started = {};
+const download = (name) => (started[name] ??= downloads[name]());
+// Desktops use both, so ask for them right away instead of after the scene is
+// built. (The same test for a phone as in main.js; buildAtrium decides for good.)
+if (!matchMedia('(pointer: coarse)').matches && window.innerWidth >= 760 && (navigator.hardwareConcurrency || 8) > 4) {
+  for (const name of wantBaked ? ['concrete', 'tree'] : ['tree']) download(name).catch(() => {}); // handled where it's used
+}
+
+/* Sun or moonlight that came through leaves: a soft bright patch full of leaf
+   shadows, thrown high on the back wall right of the middle. */
+function leafLightTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  const r = mulberry32(7);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 512, 512);
+  g.fillStyle = '#fff';
+  g.fillRect(66, 21, 380, 470);
+  g.fillStyle = '#000';
+  for (let b = 0; b < 26; b++) {
+    const x = 60 + r() * 400, y = 20 + r() * 300;
+    for (let i = 0; i < 46; i++) {
+      const a = r() * 6.283, d = Math.sqrt(r()) * 46;
+      g.beginPath();
+      g.ellipse(x + Math.cos(a) * d, y + Math.sin(a) * d, 3, 9, r() * 6.283, 0, 6.283);
+      g.fill();
+    }
+  }
+  // soften it: a smaller copy, averaged over its neighbours (Safari has no canvas blur)
+  const s = document.createElement('canvas');
+  s.width = s.height = 256;
+  const h = s.getContext('2d');
+  let n = 0;
+  for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { h.globalAlpha = 1 / ++n; h.drawImage(c, x * 1.2, y * 1.2, 256, 256); }
+  h.globalAlpha = 1;
+  h.lineWidth = 6;
+  h.strokeRect(0, 0, 256, 256); // the edge stays black: past it the texture repeats its last pixels
+  const t = new THREE.CanvasTexture(s);
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearFilter;
+  return t;
+}
+// the direction it comes from, and the two axes of the patch on the way there
+const LEAF_DIR = new THREE.Vector3(-12, 14, 16).normalize();
+const LEAF_X = new THREE.Vector3(0, 1, 0).cross(LEAF_DIR).normalize();
+const LEAF_Y = LEAF_DIR.clone().cross(LEAF_X);
+const LEAF_AT = new THREE.Vector3(3.6, 7.7, -10); // the middle of the patch
+const leafAxis = (v) => new THREE.Vector4(v.x, v.y, v.z, 5 - v.dot(LEAF_AT)).multiplyScalar(0.1); // the patch's square is 10 units wide
+
+function bakedMaterial(albedoMap, floorMap, lightmap, scale, objectLight) {
   const uniforms = {
+    uObject: objectLight, // the glowing object's light (shared with setObject)
+    uLeafLight: { value: new THREE.Color(0, 0, 0) },
+    uLeafMask: { value: leafLightTexture() },
+    uLeafDir: { value: LEAF_DIR },
+    uLeafX: { value: leafAxis(LEAF_X) },
+    uLeafY: { value: leafAxis(LEAF_Y) },
     uFloorMap: { value: floorMap },
     uLightmap: { value: lightmap },
     uScale: { value: new THREE.Vector3(scale.R, scale.G, scale.B) },
@@ -34,27 +105,39 @@ function bakedMaterial(albedoMap, floorMap, lightmap, scale) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 aLm;\nvarying vec2 vLm;\nvarying float vUp;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvLm = aLm;\nvUp = normal.y;');
+      .replace('#include <common>', '#include <common>\nattribute vec2 aLm;\nvarying vec2 vLm;\nvarying vec3 vAt, vFace;')
+      // (the mesh is baked in place: its own coordinates are the world's)
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvLm = aLm;\nvAt = position;\nvFace = normal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D uLightmap, uFloorMap;
-        uniform vec3 uScale, uSky, uLamps, uPlinth, uAmbient;
+        uniform sampler2D uLightmap, uFloorMap, uLeafMask;
+        uniform vec3 uScale, uSky, uLamps, uPlinth, uAmbient, uObject, uLeafLight, uLeafDir;
+        uniform vec4 uLeafX, uLeafY;
         varying vec2 vLm;
-        varying float vUp;`)
+        varying vec3 vAt, vFace;`)
       .replace('#include <map_fragment>', `
         // ground-facing concrete has no tie holes
-        diffuseColor *= vUp > 0.7 ? texture2D(uFloorMap, vMapUv) : texture2D(map, vMapUv);`)
+        diffuseColor *= vFace.y > 0.7 ? texture2D(uFloorMap, vMapUv) : texture2D(map, vMapUv);`)
       .replace('vec3 outgoingLight = reflectedLight.indirectDiffuse;', `
         vec3 lm = texture2D(uLightmap, vLm).rgb;
         lm = lm * lm * uScale;
         vec3 light = uSky * lm.r + uLamps * lm.g + uPlinth * lm.b + uAmbient;
+        // the object itself: a soft lamp hanging where the shape is
+        vec3 toObject = vec3(0.0, ${OBJECT_Y}, 0.0) - vAt;
+        float d2 = dot(toObject, toObject);
+        light += uObject * max(0.0, dot(vFace, toObject)) / (sqrt(d2) * (1.0 + 0.35 * d2));
+        // light through leaves: high on the wall, fading out above the mezzanine (the
+        // page's text sits over that part), and only where the sky's own light reaches
+        if (vAt.y > 4.9 && uLeafLight.g > 0.001) {
+          vec4 at = vec4(vAt, 1.0);
+          light += uLeafLight * texture2D(uLeafMask, vec2(dot(at, uLeafX), dot(at, uLeafY))).r
+            * max(0.0, dot(vFace, uLeafDir)) * smoothstep(0.02, 0.12, lm.r) * smoothstep(4.9, 7.4, vAt.y);
+        }
         vec3 outgoingLight = diffuseColor.rgb * light;`);
   };
   mat.customProgramCacheKey = () => 'atrium-baked';
   return { mat, uniforms };
 }
-import { mulberry32 } from './shapes.js';
 
 /* ------------------------------------------------------------ ground haze -- */
 // three's fog is the same at every height. Real night air pools near the
@@ -124,8 +207,8 @@ function concreteTexture(holes = true) {
   for (let x = 0; x <= 512; x += 256) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke(); }
   g.fillStyle = 'rgba(25,25,24,0.55)';
   if (holes) for (let y = 64; y < 512; y += 128) for (let x = 64; x < 512; x += 128) { g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill(); }
-  // drip streaks
-  for (let i = 0; i < 60; i++) {
+  // drip streaks: water runs down walls, not along floors
+  if (holes) for (let i = 0; i < 60; i++) {
     const x = r() * 512, y = r() * 512, h = 40 + r() * 160;
     const grd = g.createLinearGradient(0, y, 0, y + h);
     grd.addColorStop(0, 'rgba(40,40,38,0.12)');
@@ -182,8 +265,8 @@ function leafTexture() {
 // up, tapering to a point and curling back at the tip. Local +Y runs from
 // the stalk to the tip; uv.y does the same, so the shader knows how far
 // along the blade a vertex is.
-function leafGeometry(floating = false) {
-  const geo = new THREE.PlaneGeometry(1, 1, 2, 8);
+function leafGeometry(floating = false, segments = 8) {
+  const geo = new THREE.PlaneGeometry(1, 1, 2, segments);
   const p = geo.attributes.position, uv = geo.attributes.uv;
   for (let i = 0; i < p.count; i++) {
     const u = uv.getX(i) - 0.5, v = uv.getY(i);
@@ -222,6 +305,29 @@ function lensTexture() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+// The canopy's lights: a square ring of dots, 64 to a side.
+function canopyDots() {
+  const n = 64, cell = 16;
+  const c = document.createElement('canvas');
+  c.width = c.height = n * cell;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, c.width, c.height);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const m = Math.max(Math.abs((x + 0.5) / n * 2 - 1), Math.abs((y + 0.5) / n * 2 - 1));
+      if (m < 0.6 || m > 0.95) continue;
+      g.fillStyle = `rgba(255,255,255,${0.15 + 0.85 * Math.pow(1 - (m - 0.6) / 0.35, 1.2)})`;
+      g.beginPath();
+      g.arc((x + 0.5) * cell, (y + 0.5) * cell, cell * 0.17, 0, 6.283);
+      g.fill();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 8; // seen almost edge-on
+  return t;
 }
 
 /* ------------------------------------------------------------ light shaft -- */
@@ -616,6 +722,25 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
 
   const group = { update() {}, shaft: null };
 
+  /* the glowing object lights the room: the concrete in its own shader (see
+     bakedMaterial), leaves and steel through one small lamp. sky.js sets how
+     strong each is for the time of day. Phones do without: an extra lamp would
+     cost them on every surface. */
+  const objectLight = { value: new THREE.Color(0, 0, 0) };
+  const objectLamp = lite ? null : new THREE.PointLight(0xffffff, 0, 9, 1.6);
+  if (objectLamp) { objectLamp.position.set(0, Number(OBJECT_Y), 0); scene.add(objectLamp); }
+  group.objectGain = { concrete: 0, leaves: 0, panel: 0 };
+  // color: the particles' colour now; burst: how far a click has thrown them apart
+  group.setObject = (color, burst = 0) => {
+    // deep colours (the fire) are dark by nature: lift them part of the way
+    const flare = (1 + 0.6 * Math.max(0, burst)) / (0.25 + 0.75 * (color.r * 0.3 + color.g * 0.59 + color.b * 0.11));
+    objectLight.value.copy(color).multiplyScalar(group.objectGain.concrete * flare);
+    if (!objectLamp) return;
+    objectLamp.color.copy(color);
+    objectLamp.intensity = group.objectGain.leaves * flare;
+    panelMat.color.copy(color).multiplyScalar(group.objectGain.panel * (0.4 + 0.9 * Math.max(0, burst)));
+  };
+
   /* pool: water surface at y = 0, deck rim at y = 0.18 */
   const poolW = 10, poolD = 8;
   if (lite) {
@@ -780,6 +905,17 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   box(rim, canT, canIn, -(canIn / 2 + rim / 2), canY + canT / 2, 0, canMat);
   box(rim, canT, canIn, canIn / 2 + rim / 2, canY + canT / 2, 0, canMat);
 
+  /* A ring of small lights in the canopy's underside, brightest by the opening
+     and fading outward. They take the shape's colour. */
+  const panelMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  if (!lite) {
+    panelMat.map = canopyDots();
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 5.5), panelMat);
+    panel.rotation.x = Math.PI / 2;
+    panel.position.y = canY - 0.015;
+    scene.add(panel);
+  }
+
   // Steel: slightly blue-grey, a little metallic, with rounded edges so the
   // corners catch the light the way real rolled sections do.
   // dark blackened steel: the faces turned toward the moon pick up a cool
@@ -884,6 +1020,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   shaft.position.set(0, canY / 2, 0);
   scene.add(shaft);
   group.shaft = shaftMat.uniforms;
+  group.shaftGain = lite ? 0.6 : 1; // on a phone the shaft fills the picture and washes out the shape
 
   /* dust in the shaft */
   const motes = 700;
@@ -910,8 +1047,13 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   const fill = new THREE.DirectionalLight(0x8fa4d6, 0.35);
   fill.position.set(-12, 40, 12); // high and to the left: the left wall shades only the near side
   fill.target.position.set(2, 0, -6);
+  // The baked concrete carries its shadows with it, so live ones are only drawn
+  // when it isn't coming. (Drawing them until it arrived meant building every
+  // lit material twice, in the middle of the intro.)
+  // stage.js redraws the shadow map when shadowsStale is set, and clears it.
+  const liveShadows = () => { fill.castShadow = true; group.shadowsStale = true; };
   if (!lite) {
-    fill.castShadow = true;
+    if (!wantBaked) liveShadows();
     fill.shadow.mapSize.set(2048, 2048);
     const sc = fill.shadow.camera;
     sc.left = -24; sc.right = 24; sc.top = 24; sc.bottom = -24; sc.near = 1; sc.far = 110;
@@ -1152,10 +1294,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   /* The tree in the back-left planter, grown in Blender (blender/
      build_atrium.py): a bark mesh, and its leaves placed where Blender put
      them but drawn here with the same swaying leaf as the other plants. */
-  const loadTree = () => Promise.all([
-    new GLTFLoader().loadAsync(BAKED.tree),
-    fetch(BAKED.leaves).then((r) => r.json()),
-  ]).then(([gltf, data]) => {
+  const loadTree = () => download('tree').then(([gltf, data]) => {
     gltf.scene.traverse((o) => {
       if (!o.isMesh) return;
       o.material = new THREE.MeshStandardMaterial({ color: 0x3b332c, roughness: 0.85 });
@@ -1163,7 +1302,8 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     });
     scene.add(gltf.scene);
     const list = lite ? data.leaves.filter((_, i) => i % 2 === 0) : data.leaves;
-    const treeLeaves = new THREE.InstancedMesh(leafGeometry(), leafMat, list.length);
+    // (small and high up: a coarser blade than the potted plants have)
+    const treeLeaves = new THREE.InstancedMesh(leafGeometry(false, 4), leafMat, list.length);
     const attr = new Float32Array(list.length * 2);
     const tm = new THREE.Matrix4(), tq = new THREE.Quaternion(), te = new THREE.Euler(), tp = new THREE.Vector3(), ts = new THREE.Vector3(), tc = new THREE.Color();
     const tr = mulberry32(61);
@@ -1182,6 +1322,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     treeLeaves.frustumCulled = false;
     treeLeaves.castShadow = treeLeaves.receiveShadow = !lite;
     scene.add(treeLeaves);
+    group.shadowsStale = fill.castShadow;
   }).catch((err) => console.warn('tree unavailable', err));
   // An upright phone never has the tree in view, and it is about half of what
   // the page downloads there, so it waits until the screen is wide enough.
@@ -1506,12 +1647,8 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   // boxes stay as they are if it can't load)
   // how bright each baked layer is on the page (matched by eye to the live-lit look)
   group.bakedGain = { sky: 3.0, lamps: 2.0, plinth: 1.5 };
-  if (!lite && !new URLSearchParams(location.search).has('nobake')) {
-    Promise.all([
-      new GLTFLoader().loadAsync(BAKED.mesh),
-      new THREE.TextureLoader().loadAsync(BAKED.map),
-      fetch(BAKED.info).then((r) => r.json()),
-    ]).then(([gltf, lightmap, info]) => {
+  if (!lite && wantBaked) {
+    download('concrete').then(([gltf, lightmap, info]) => {
       let src = null;
       gltf.scene.traverse((o) => { if (o.isMesh && !src) src = o; });
       const geo = src.geometry;
@@ -1524,15 +1661,13 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
       albedo.repeat.set(1, 1);
       const albedoFloor = floorTex.clone();
       albedoFloor.needsUpdate = true;
-      const { mat, uniforms } = bakedMaterial(albedo, albedoFloor, lightmap, info.scale);
+      const { mat, uniforms } = bakedMaterial(albedo, albedoFloor, lightmap, info.scale, objectLight);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.matrixAutoUpdate = false;
       scene.add(mesh);
       // (the roof slabs and beams aren't in the bake: they stay as they are)
       const isRoof = (b) => { const h = b.geometry.parameters.height, y = b.position.y; return (Math.abs(y - 11) < 0.01 && Math.abs(h - 0.9) < 0.01) || (Math.abs(y - 10.4) < 0.01 && Math.abs(h - 0.5) < 0.01); };
       for (const b of concreteBoxes) if (!isRoof(b)) b.visible = false;
-      // the baked light replaces the live key light's shadows on concrete
-      fill.castShadow = false;
       // The remaining live lights only reach plants, leaves and steel now, and
       // nothing blocks them, so keep each one where its light would really
       // fall: lamps below the mezzanine slab, skylight inside its shaft.
@@ -1543,7 +1678,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
       lens.position.y = 0.233; // down into the modelled plinth's lens well
       group.baked = uniforms;
       group.bakedMesh = mesh;
-    }).catch((err) => console.warn('baked lighting unavailable, using live lights', err));
+    }).catch((err) => { console.warn('baked lighting unavailable, using live lights', err); liveShadows(); });
   }
   return group;
 }

@@ -28,12 +28,14 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2305070b'/%3E%3Cpath d='M32 8C33.6 25 39 30.4 56 32 39 33.6 33.6 39 32 56 30.4 39 25 33.6 8 32 25 30.4 30.4 25 32 8Z' fill='%23dfe8ff'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet" />
+  <!-- the fonts load beside the page, not in front of it: if they are slow, the text shows in a system font first -->
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet" /></noscript>
   <link rel="stylesheet" href="atrium/css/atrium.css" />
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
       }
     }
@@ -41,12 +43,14 @@
   <!-- fetch the code files side by side instead of one after another -->
   <link rel="modulepreload" href="atrium/js/content.js" />
   <link rel="modulepreload" href="atrium/js/shapes.js" />
+  <link rel="modulepreload" href="atrium/js/land-mask.js" />
   <link rel="modulepreload" href="atrium/js/stage.js" />
   <link rel="modulepreload" href="atrium/js/atrium.js" />
   <link rel="modulepreload" href="atrium/js/particles.js" />
   <link rel="modulepreload" href="atrium/js/sky.js" />
   <link rel="modulepreload" href="shared/daylight.js" />
-  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" />
+  <link rel="modulepreload" href="shared/weather.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" />
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js" />
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/Pass.js" />
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/MaskPass.js" />
@@ -150,11 +154,11 @@
     <section class="screen screen--index" id="index" data-section="index">
       <div class="intro">
         <h1 class="display" aria-label="Samson Wan">Samson Wan</h1>
-        <p class="lede">I study Math-CS and Data Science at UC San Diego, class of 2027. I've built frontends at JD.com in Beijing, and I research how small language models can learn more from less text.</p>
+        <p class="lede">I study Math-CS and Data Science at UC San Diego, class of 2027. I've built frontends at JD.com in Beijing, and I research how small language models can learn more from less text. I'm open to internships and research collaborations.</p>
         <div class="row">
           <a class="btn mono" href="#work">See the work <span aria-hidden="true">↓</span></a>
           <a class="btn btn--ghost mono" href="shared/samson-wan-resume.pdf" target="_blank" rel="noopener">Résumé (PDF) <span aria-hidden="true">↗</span></a>
-          <a class="link mono row__link" href="room/" data-site-to="room">Lofi room <span aria-hidden="true">☾</span></a>
+          <a class="link mono row__link" href="#experience">Where I've worked <span aria-hidden="true">↓</span></a>
         </div>
       </div>
       <aside class="callout" id="moonCallout" data-callout="index">
@@ -171,11 +175,11 @@
         <div class="index-list">
           <!-- main.js turns this into the scrolling index; without it, it is a plain list of links -->
           <ol id="projectList" class="mono">
-            <li><a href="https://lukkrim.github.io/lakeside/">Lakeside Swing</a>: a rope swing over a lake at night, drawn in glowing dots with WebGL2.</li>
+            <li><a href="https://lukkrim.github.io/lakeside/">Lakeside</a>: three quiet 3D scenes, drawn live in glowing dots with WebGL2.</li>
             <li><a href="https://lukkrim.github.io/airmail/">Airmail</a>: a daily game where you fold a letter into a paper plane and fly it on the real wind. In progress.</li>
-            <li><a href="https://lukkrim.github.io/DSC106-FinalProject/">What Does a Genre Sound Like?</a>: an interactive story about 33,000 songs in six genres.</li>
-            <li><a href="https://lukkrim.github.io/DSC106-Project3/">California’s Shifting Fire Footprint</a>: 25 years of satellite fire detections on one map.</li>
-            <li><a href="https://lukkrim.github.io/bikewatching/">Bikewatching</a>: Boston’s bike-share traffic by time of day.</li>
+            <li><a href="https://lukkrim.github.io/DSC106-FinalProject/">What Does a Genre Sound Like?</a>: an interactive story about six genres and 33,000 playlist tracks, built with three classmates.</li>
+            <li><a href="https://lukkrim.github.io/DSC106-Project3/">California’s Shifting Fire Footprint</a>: 25 years of satellite fire detections across Southern California, built with three classmates.</li>
+            <li><a href="https://lukkrim.github.io/bikewatching/">Bikewatching</a>: Boston’s bike-share traffic by time of day, a class lab.</li>
           </ol>
           <p class="mono dim index-list__hint">scroll, pick one, or press ← →</p>
         </div>
@@ -186,6 +190,7 @@
           <button class="btn mono" id="wOpen" type="button">View project <span aria-hidden="true">→</span></button>
         </aside>
         <p class="work__count mono dim" id="wCount">01 / 05</p>
+        <p class="sr-only" id="wLive" aria-live="polite"></p>
       </div>
     </section>
 
@@ -229,9 +234,10 @@
     <section class="screen screen--left screen--tall" id="experience" data-section="experience">
       <div class="panel panel--wide">
         <h2 class="display">Where I've worked.</h2>
+        <p class="resume-link"><a class="link mono" href="shared/samson-wan-resume.pdf" target="_blank" rel="noopener">Résumé (PDF) <span aria-hidden="true">↗</span></a></p>
         <div class="roles">
           <details open>
-            <summary><span class="role__title">Frontend Developer</span><span class="mono dim">JD.com, Beijing</span><span class="mono dim role__when">Jul – Sep 2025</span><span class="role__sum">Vue.js mini-games in JD's finance app, and a platform merge that hit its goal of 20% more JD White Strip users.</span></summary>
+            <summary><h3 class="role__title">Frontend Developer</h3><span class="mono dim">JD.com, Beijing</span><span class="mono dim role__when">Jul – Sep 2025</span><span class="role__sum">Vue.js mini-games in JD's finance app, and a platform merge that hit its goal of 20% more JD White Strip users.</span></summary>
             <ul>
               <li>Built interactive Vue.js mini-games inside JD Jinrong, JD's finance app, to keep customers engaged.</li>
               <li>Fed cloud-server API results into automated, AI-driven customer replies, so customers got faster answers.</li>
@@ -239,7 +245,7 @@
             </ul>
           </details>
           <details>
-            <summary><span class="role__title">Frontend Lead / Backend SWE</span><span class="mono dim">NoCrastination, UCSD</span><span class="mono dim role__when">May 2025 – Jan 2026</span><span class="role__sum">Set the frontend architecture, split the work across the team, and wrote backend code too.</span></summary>
+            <summary><h3 class="role__title">Frontend Lead / Backend SWE</h3><span class="mono dim">NoCrastination, UCSD</span><span class="mono dim role__when">May 2025 – Jan 2026</span><span class="role__sum">Set the frontend architecture, split the work across the team, and wrote backend code too.</span></summary>
             <ul>
               <li>Led the frontend: set the technical direction of the architecture and how the code was structured.</li>
               <li>Broke features into tasks and delegated them across the team, keeping everyone unblocked.</li>
@@ -247,7 +253,7 @@
             </ul>
           </details>
           <details>
-            <summary><span class="role__title">Frontend Software Engineer</span><span class="mono dim">SkillTree, UCSD</span><span class="mono dim role__when">Feb – Jul 2025</span><span class="role__sum">Reusable React Native components and navigation, built closely with the design team.</span></summary>
+            <summary><h3 class="role__title">Frontend Software Engineer</h3><span class="mono dim">SkillTree, UCSD</span><span class="mono dim role__when">Feb – Jul 2025</span><span class="role__sum">Reusable React Native components and navigation, built closely with the design team.</span></summary>
             <ul>
               <li>Built reusable components and smooth navigation with React Native + Expo, focused on performance and responsive layouts.</li>
               <li>Worked with the UI/UX team from design through development, giving feedback on usability and accessibility.</li>
@@ -255,7 +261,7 @@
             </ul>
           </details>
           <details>
-            <summary><span class="role__title">AI Algorithm Engineer</span><span class="mono dim">JD.com, Beijing</span><span class="mono dim role__when">Aug – Oct 2024</span><span class="role__sum">Measured how a neural network's size affects its word error rate in speech recognition.</span></summary>
+            <summary><h3 class="role__title">AI Algorithm Engineer</h3><span class="mono dim">JD.com, Beijing</span><span class="mono dim role__when">Aug – Oct 2024</span><span class="role__sum">Measured how a neural network's size affects its word error rate in speech recognition.</span></summary>
             <ul>
               <li>Studied how neural network size relates to word error rate in speech recognition models (Python, TensorFlow).</li>
               <li>Fit polynomial regression and gradient descent to the size-vs-error data to steer the architecture.</li>
@@ -269,9 +275,7 @@
             <h3 class="subhead">Education</h3>
             <p class="edu"><strong>UC San Diego</strong><br /><span class="dim">B.S. Math &amp; Computer Science and B.S. Data Science<br />June 2027, 3.97 GPA</span></p>
             <p class="edu"><strong>Brooklyn Technical High School</strong><br /><span class="dim">New York, June 2023, 4.00 GPA</span></p>
-            <ul class="chips mono" aria-label="Relevant courses">
-              <li>CSE 100</li><li>CSE 101</li><li>CSE 105</li><li>CSE 120</li><li>CSE 150A</li><li>DSC 100</li><li>DSC 102</li><li>DSC 180</li>
-            </ul>
+            <p class="edu"><strong>Courses</strong><br /><span class="dim">Advanced data structures, algorithms, computability, operating systems, probabilistic AI, data management and scalable analytics</span></p>
           </div>
           <div>
             <h3 class="subhead">Community</h3>
@@ -287,7 +291,7 @@
     <section class="screen screen--contact" id="contact" data-section="contact">
       <div class="contact">
         <h2 class="display">Got something in mind?<br />Let's talk.</h2>
-        <p class="dim">Open to internships, research collaborations and fun frontend projects.</p>
+        <p>Open to internships, research collaborations and fun frontend projects.</p>
         <div class="row row--center">
           <button class="btn mono" type="button" id="copyEmail" data-email="rensongwan@gmail.com">rensongwan@gmail.com <span class="copy-hint" aria-hidden="true">copy</span></button>
           <a class="btn btn--ghost mono" href="mailto:r1wan@ucsd.edu">r1wan@ucsd.edu</a>
@@ -309,6 +313,7 @@
       <button class="link mono" type="button" id="dBack">← Back to work</button>
       <p class="tags mono" id="dTags"></p>
       <h2 class="display" id="dHead"></h2>
+      <p class="detail__lead" id="dLead"></p>
       <p id="dBody"></p>
       <dl class="facts mono" id="dFacts"></dl>
       <div class="row">
@@ -317,10 +322,16 @@
       </div>
       <button class="next mono" type="button" id="dNext"><span class="dim">Next project</span><span id="dNextName"></span></button>
     </div>
-    <figure class="detail__shot" id="dShot">
-      <div class="shot__frame"><img id="dImg" alt="" /></div>
-      <figcaption class="mono dim" id="dCap"></figcaption>
-    </figure>
+    <div class="detail__side">
+      <figure class="detail__shot" id="dShot">
+        <div class="shot__frame"><img id="dImg" alt="" width="1440" height="900" /></div>
+        <figcaption class="mono dim" id="dCap"></figcaption>
+      </figure>
+      <div class="detail__how" id="dHowBox">
+        <h3 class="subhead">How it works</h3>
+        <ul id="dHow"></ul>
+      </div>
+    </div>
   </div>
 
 </body>

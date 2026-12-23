@@ -103,7 +103,7 @@ function jumpTo(y, section) {
 }
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="#"]');
-  if (!a || a.classList.contains('skip') || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
   const id = a.getAttribute('href').slice(1);
   const el = document.getElementById(id);
   if (!el || !el.matches('[data-section]')) return;
@@ -172,6 +172,7 @@ const navLinks = $$('.nav a[data-nav]');
 let current = '';
 let workIndex = -1;
 let detailIndex = -1;
+let sayTimer = 0;
 
 function setWorkIndex(i) {
   if (i === workIndex) return;
@@ -183,6 +184,10 @@ function setWorkIndex(i) {
   p.tags.forEach((t) => { const s = document.createElement('span'); s.textContent = t; tags.append(s); });
   $('#wTitle').textContent = p.short || p.name;
   $('#wLine').textContent = p.line;
+  $('#wOpen').setAttribute('aria-label', `View project: ${p.name}`);
+  // screen readers hear the project once the scroll has settled on it
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => { if (current === 'work' && detailIndex < 0) $('#wLive').textContent = `${p.name}. ${p.line}`; }, 700);
   $('#wCount').textContent = `${String(i + 1).padStart(2, '0')} / ${String(projects.length).padStart(2, '0')}`;
 }
 
@@ -236,18 +241,30 @@ function fadeEdges() {
   const bottom = window.innerHeight - $('.hud--bottom').offsetHeight - 4;
   const full = Math.min(90, window.innerHeight * 0.1);
   const values = fadeTargets.map((el) => {
-    // on phones the labels sit right under the top bar, so they only fade in
-    // the last few pixels (with the usual zone they'd be half faded at rest)
-    const zone = stacked.matches && el.classList.contains('callout') ? 12 : full;
+    // on phones the labels sit right under the top bar, and the first screen's
+    // buttons and the project list right above the bottom one, so they only fade
+    // in the last few pixels (with the usual zone they'd be half faded at rest)
+    const zone = !stacked.matches ? full : el.matches('.callout, .intro > *, .index-list > *') ? 12 : full * 0.6;
     const r = el.getBoundingClientRect();
     if (r.bottom < 0 || r.top > window.innerHeight) return 0;
+    // Tall blocks (an open role, a long paragraph on a phone) fade line by line
+    // where they meet a bar; the lines being read stay solid. (Not the labels: a
+    // mask would cut off the soft shade that reaches out around them.)
+    if (r.height > 110 && !el.matches('.callout')) {
+      const cutTop = r.top < top + zone, cutBottom = r.bottom > bottom - zone;
+      if (!cutTop && !cutBottom) return 1;
+      const from = Math.round(top - r.top), to = Math.round(bottom - r.top);
+      return `linear-gradient(180deg, ${cutTop ? `transparent ${from}px, #000 ${from + zone}px` : '#000 0'}, ${cutBottom ? `#000 ${to - zone}px, transparent ${to}px` : '#000 100%'})`;
+    }
     const c = r.top + Math.min(r.height, 60) / 2; // judge by the first line or so
     const t = Math.min(1, Math.max(0, (c - top) / zone));
     const b = Math.min(1, Math.max(0, (bottom - c) / zone));
     return Math.min(t, b);
   });
   fadeTargets.forEach((el, i) => {
-    const o = values[i];
+    const mask = typeof values[i] === 'string' ? values[i] : '';
+    const o = mask ? 1 : values[i];
+    if (el.style.maskImage !== mask) { el.style.maskImage = mask; el.style.webkitMaskImage = mask; }
     el.style.opacity = o >= 0.999 ? '' : o.toFixed(3);
     el.style.pointerEvents = o < 0.2 ? 'none' : ''; // stays focusable by keyboard
   });
@@ -259,8 +276,16 @@ window.addEventListener('scroll', () => {
   scrollQueued = true;
   requestAnimationFrame(() => { scrollQueued = false; onScroll(); fadeEdges(); });
 }, { passive: true });
-window.addEventListener('resize', () => { fadeEdges(); computeStops(); });
-document.addEventListener('toggle', () => { fadeEdges(); computeStops(); }, true); // an experience row opened or closed
+// The window changed size, an experience row opened, or the fonts arrived and
+// moved the text: work out again where everything is.
+let layoutQueued = false;
+function relayout() {
+  if (layoutQueued) return;
+  layoutQueued = true;
+  requestAnimationFrame(() => { layoutQueued = false; computeStops(); if (detailIndex < 0) onScroll(); fadeEdges(); });
+}
+window.addEventListener('resize', relayout);
+new ResizeObserver(relayout).observe($('main'));
 
 /* ------------------------------------------------------------ callout line -- */
 
@@ -289,17 +314,23 @@ function drawCallout() {
 /* --------------------------------------------------------------- detail -- */
 
 const detail = $('#detail');
+const siteTitle = document.title;
+// everything an open project page covers: not clickable, focusable or read out
+const behind = $$('main, .hud, .skip');
 let lastFocus = null;
 function fillDetail(i) {
   const p = projects[i];
   const tags = $('#dTags');
   tags.innerHTML = '';
   p.tags.forEach((t) => { const s = document.createElement('span'); s.textContent = t; tags.append(s); });
-  $('#dHead').textContent = p.headline;
+  $('#dHead').textContent = p.name;
+  $('#dLead').textContent = p.headline;
+  $('#dHowBox').hidden = !p.how.length;
+  $('#dHow').replaceChildren(...p.how.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; }));
   $('#dBody').textContent = p.body;
   const facts = $('#dFacts');
   facts.innerHTML = '';
-  for (const [k, v] of [['Project', p.name], ['Type', p.group === 'Coursework' ? 'UCSD coursework' : 'Side project'], ['Stack', p.stack.join(', ')], ['Status', p.status]]) {
+  for (const [k, v] of [['Type', p.group === 'Coursework' ? 'UCSD coursework' : 'Side project'], ['Stack', p.stack.join(', ')], ['Status', p.status]]) {
     const dt = document.createElement('dt'); dt.textContent = k;
     const dd = document.createElement('dd'); dd.textContent = v;
     facts.append(dt, dd);
@@ -313,6 +344,7 @@ function fillDetail(i) {
   $('#dCap').textContent = p.live.replace('https://', '');
   const next = projects[(i + 1) % projects.length];
   $('#dNextName').textContent = `${next.name} →`;
+  document.title = `${p.name} · ${siteTitle}`;
   const frame = $('.shot__frame');
   frame.style.animation = 'none'; void frame.offsetWidth; frame.style.animation = '';
 }
@@ -327,9 +359,14 @@ function openDetail(i, how = 'push') {
   detail.scrollTop = 0;
   document.body.classList.add('detail-open');
   const url = `#work/${projects[i].id}`;
-  if (how === 'push') history.pushState({ project: true }, '', url);
+  if (how === 'push') {
+    // coming back, the page decides where to land (the project last open), not the browser
+    history.scrollRestoration = 'manual';
+    history.pushState({ project: true }, '', url);
+  }
   else if (how === 'replace') history.replaceState(history.state, '', url);
-  if (stage) { stage.setPreset('detail'); stage.setShape(projects[i].shape, projects[i].tint); }
+  if (stage) { stage.setPreset('detail'); stage.setShape(projects[i].shape, projects[i].tint); stage.setCovered(true); }
+  behind.forEach((el) => { el.inert = true; });
   $('#dBack').focus({ preventScroll: true });
 }
 function hideDetail() {
@@ -338,14 +375,25 @@ function hideDetail() {
   detailIndex = -1;
   detail.hidden = true;
   document.body.classList.remove('detail-open');
+  document.title = siteTitle;
+  behind.forEach((el) => { el.inert = false; });
+  if (stage) stage.setCovered(false);
+  // opened from a link: there was nothing to go back to, so carry on from the project's button
+  const back = lastFocus && lastFocus !== document.body ? lastFocus : $('#wOpen');
   // land on the project that was open, then let scrolling drive the shape again
-  scrollToProject(i, true);
-  if (stage) { stage.syncScroll(); stage.resumeScrub(); }
-  const name = current;
-  current = '';
-  onScroll();
-  if (current === '') apply(name);
-  if (lastFocus) lastFocus.focus({ preventScroll: true });
+  const land = () => {
+    scrollToProject(i, true);
+    if (stage) { stage.syncScroll(); stage.resumeScrub(); }
+    const name = current;
+    current = '';
+    onScroll();
+    if (current === '') apply(name);
+    back.focus({ preventScroll: true });
+  };
+  land();
+  // After Back the browser still goes to the top of #work (and drops the focus)
+  // once this has run, so land once more behind it.
+  setTimeout(() => { if (detailIndex < 0) land(); history.scrollRestoration = 'auto'; }, 60);
 }
 function closeDetail() {
   if (detailIndex < 0) return;
@@ -548,6 +596,12 @@ function finish() {
   computeStops();
   onScroll();
   fadeEdges();
+  // #work alone means the first project, which sits a little way into the section
+  // (checked against the scroll, so a reload further down stays where it was)
+  if (location.hash === '#work' && Math.abs(window.scrollY - work.offsetTop) < 3) {
+    scrollToProject(0, true);
+    if (stage) stage.syncScroll();
+  }
   const linked = projectInHash();
   if (linked >= 0) showProject(linked, 'none');
   setTimeout(() => {
@@ -580,7 +634,7 @@ async function bringUpStage() {
   document.body.classList.remove('no-gl');
   computeStops();
   stage.syncScroll();
-  if (detailIndex >= 0) { stage.setPreset('detail'); stage.setShape(projects[detailIndex].shape, projects[detailIndex].tint); } else stage.setPreset(current);
+  if (detailIndex >= 0) { stage.setPreset('detail'); stage.setShape(projects[detailIndex].shape, projects[detailIndex].tint); stage.setCovered(true); } else stage.setPreset(current);
   showFocus(current);
   stage.startIntro(true);
 }

@@ -11,6 +11,7 @@ const vert = /* glsl */ `
   attribute vec4 aRand;        // x: delay, y: size, z: phase, w: brightness
   attribute float aGroup;      // which part of the shown shape (-1: none)
   uniform float uTime, uMix, uSwirl, uSize, uIntro, uPush, uBurst, uFocusDim;
+  uniform vec2 uLit;           // how much darker the far side is, brightness
   uniform vec3 uRayO, uRayD, uFocusPush;
   uniform vec4 uFocus;
   varying float vBright;
@@ -78,6 +79,9 @@ const vert = /* glsl */ `
     gl_Position = projectionMatrix * mv;
     gl_PointSize = uSize * (0.45 + aRand.y * 0.95) / -mv.z;
     vBright = (0.45 + 0.55 * aRand.w) * (1.0 + f * 2.2 + scatter * 0.35 + uBurst * 0.5) * (0.35 + 0.65 * uIntro);
+    // depth: the near side of a formed shape is brighter than its far side
+    float near = smoothstep(-1.4, 1.3, mv.z - (viewMatrix * modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).z);
+    vBright *= mix(1.0, 0.16 + near * near, uLit.x * (1.0 - clamp(scatter + uBurst, 0.0, 1.0))) * uLit.y;
     vBright *= (1.0 + fw * 1.4) * (1.0 - uFocusDim * 0.6 * (1.0 - fw));
   }
 `;
@@ -93,6 +97,14 @@ const frag = /* glsl */ `
     gl_FragColor = vec4(uColor * vBright * a * uGain, 1.0);
   }
 `;
+
+// How each shape is lit: how much darker its far side gets (0: not at all,
+// 1: nearly gone), and its overall brightness. The far side matters too in the
+// stack (its oldest windows) and the globe (its rim), and the globe's points
+// crowd onto the coastlines, so it is turned down a little; so are the net's
+// corners and the stack's front window, which otherwise glow plain white.
+const LIT = { stack: [0.35, 0.8], globe: [0.35, 0.75], net: [0.8, 0.85] };
+const litOf = (name) => LIT[name] ?? [0.8, 1];
 
 export function createParticles(count, shapes, { reduced = false } = {}) {
   const geo = new THREE.BufferGeometry();
@@ -125,6 +137,7 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
     uBurst: { value: 0 },
     uFocus: { value: new THREE.Vector4() },
     uFocusDim: { value: 0 },
+    uLit: { value: new THREE.Vector2(...litOf('moon')) },
     uFocusPush: { value: new THREE.Vector3() },
     uGain: { value: 0.6 },
     uRayO: { value: new THREE.Vector3(0, 0, 100) },
@@ -148,6 +161,7 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
   let current = 'moon';
   let mix = 1;
   const targetColor = new THREE.Color().copy(uniforms.uColor.value);
+  const targetLit = uniforms.uLit.value.clone(), litB = new THREE.Vector2();
   // calm: the morph is a plain blend with no flying pieces (reduced motion,
   // or the "Less motion" switch)
   let calm = reduced;
@@ -186,7 +200,11 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
     tintA.setRGB(ta[0], ta[1], ta[2]);
     tintB.setRGB(tb[0], tb[1], tb[2]);
     targetColor.copy(tintA).lerp(tintB, m);
+    targetLit.set(...litOf(a)).lerp(litB.set(...litOf(b)), m);
   }
+
+  // scrolled to somewhere between two shapes
+  const partial = () => mode === 'scrub' && uniforms.uMix.value > 0.001 && uniforms.uMix.value < 0.999;
 
   // Leave scrub mode where the particles are right now.
   function enterFree() {
@@ -205,9 +223,11 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
   }
 
   function setShape(name, tint) {
+    const broken = partial(); // half way to a shape isn't there yet, even if it's the nearer one
     enterFree();
     if (tint) targetColor.setRGB(tint[0], tint[1], tint[2]);
-    if (name === current || !shapes[name]) return;
+    if (!shapes[name] || (name === current && !broken)) return;
+    targetLit.set(...litOf(name));
     // freeze where every particle is now, then head for the new shape
     if (mix < 1) {
       for (let i = 0; i < count; i++) {
@@ -235,7 +255,9 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
       uniforms.uSwirl.value = calm ? 0 : 1;
     }
     updateFocus(dt);
-    uniforms.uColor.value.lerp(targetColor, Math.min(1, dt * (mode === 'scrub' ? 8 : 2.5)));
+    const k = Math.min(1, dt * (mode === 'scrub' ? 8 : 2.5));
+    uniforms.uColor.value.lerp(targetColor, k);
+    uniforms.uLit.value.lerp(targetLit, k);
   }
 
   /* lit parts ------------------------------------------------------------ */
@@ -276,6 +298,7 @@ export function createParticles(count, shapes, { reduced = false } = {}) {
     setCalm(v) { calm = v; },
     get shape() { return current; },
     get mode() { return mode; },
+    get whole() { return !partial(); }, // false: the scroll stopped between two shapes
     get settled() { return mode === 'free' && mix >= 1; },
   };
 }
