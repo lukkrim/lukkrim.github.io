@@ -20,7 +20,7 @@ export function buildShell({ scene, box, grad, canvasTex, clickable }, { onWindo
   // ---------- room shell ----------
   // The shell has its own materials (not the shared toon cache) so its paint can change
   // with the time of day: [night color, day color].
-  const paint = (night, day, map) => {
+  const paint = (night, day, map = null) => {
     const m = new THREE.MeshToonMaterial({ color: night, gradientMap: grad, map });
     m.userData.night = new THREE.Color(night);
     m.userData.day = new THREE.Color(day);

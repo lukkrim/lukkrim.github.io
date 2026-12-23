@@ -3,12 +3,30 @@
 <head>
   <meta charset="utf-8" />
   <script src="../shared/theme.js"></script>
+  <script>
+    // With JavaScript the page starts under the boot screen; without it, everything is plain and visible.
+    // Returning visitors go straight in, and if the page's own code never gets going the text is uncovered anyway.
+    (function (c) {
+      c.add('js');
+      try { if (localStorage.getItem('room:seen') === '1') c.add('returning'); } catch (e) {}
+      setTimeout(function () { if (!window.__started) c.add('late'); }, 10000);
+    })(document.documentElement.classList);
+  </script>
   <script src="../shared/select-guard.js" defer></script>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Samson Wan ☾ math-cs & data science @ UCSD</title>
-  <meta name="description" content="Rensong (Samson) Wan — Math-CS & Data Science student at UC San Diego. Frontend developer, tiny-language-model researcher, lofi enjoyer." />
+  <title>Samson Wan ☾ math-cs &amp; data science @ UCSD</title>
+  <meta name="description" content="Samson (Rensong) Wan studies Math-CS and Data Science at UC San Diego. Frontend developer, small-language-model researcher, lofi enjoyer." />
   <meta property="og:title" content="Samson Wan ☾" />
-  <meta property="og:description" content="Math-CS & Data Science @ UCSD. I build frontends and train tiny language models." />
+  <meta property="og:description" content="A cozy lofi room in San Diego, with my projects, research and experience inside. Math-CS and Data Science at UC San Diego." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Samson Wan" />
+  <meta property="og:url" content="https://lukkrim.github.io/room/" />
+  <meta property="og:image" content="https://lukkrim.github.io/shared/og-room.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="A cozy cel-shaded desk at night: laptop, lamp, tea, and a cat asleep on the windowsill." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="canonical" href="https://lukkrim.github.io/room/" />
   <meta name="theme-color" content="#121433" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23121433'/%3E%3Cpath d='M40 14a20 20 0 1 0 10 30A16 16 0 0 1 40 14z' fill='%23ffc94a'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -35,7 +53,6 @@
   <link rel="stylesheet" href="styles/sections/contact.css" />
   <link rel="stylesheet" href="styles/sections/sidebar.css" />
   <link rel="stylesheet" href="styles/components/switch.css" />
-  <link rel="stylesheet" href="styles/components/effects.css" />
   <link rel="stylesheet" href="styles/components/player.css" />
   <link rel="stylesheet" href="styles/components/bubble.css" />
   <script type="importmap">
@@ -66,7 +83,7 @@
     <div class="hero-sticky">
       <canvas id="room" aria-label="A cozy cel-shaded desk at night: laptop, lamp, tea, a sleeping cat on the windowsill and rain outside."></canvas>
       <div class="hero-words" aria-hidden="true">
-        <p class="word w1" data-in="0" data-out="0.22"><span>hi, i'm</span> samson <em>☾</em></p>
+        <p class="word w1" data-in="0" data-out="0.22">samson's <span>room</span> <em>☾</em></p>
         <p class="word w2" data-in="0.22" data-out="0.46">math-cs <span>+</span><br />data science <span>@ ucsd</span></p>
         <p class="word w3" data-in="0.46" data-out="0.68">i build frontends<br /><span>&amp;</span> tiny language models</p>
         <p class="word w4" data-in="0.68" data-out="0.86">come on in <em>→</em></p>
@@ -78,7 +95,7 @@
         <div id="hover-label" class="hover-label"></div>
       </div>
       <div class="noscene">
-        <h1>hi, i'm samson ☾</h1>
+        <p class="noscene-title">samson's room ☾</p>
         <p>math-cs + data science @ ucsd</p>
       </div>
     </div>
@@ -93,14 +110,14 @@
     <section class="tag-wrap reveal">
       <div class="nametag">
         <div class="nametag-top">
-          <h1 class="hello">HELLO</h1>
+          <div class="hello">HELLO</div>
           <p>my name is</p>
         </div>
-        <div class="nametag-name">
+        <h1 class="nametag-name" aria-label="Samson Wan (Rensong on paper)">
           <span class="name-big">SAMSON</span>
           <span class="name-big">WAN</span>
           <span class="name-real">(Rensong on paper)</span>
-        </div>
+        </h1>
       </div>
       <p class="tag-line">I'm a <mark>Math-CS + Data Science</mark> student at UC San Diego who builds playful frontends and researches how <mark class="m-mint">tiny language models</mark> can learn more from less data.</p>
       <div class="marquee" aria-label="Things I am">
@@ -172,7 +189,7 @@
               <span class="print-cap">california fires</span>
             </a>
             <h3>California's Shifting Fire Footprint</h3>
-            <p>25 years of satellite fire detections across California's fire seasons, 2000 to 2025, on one map. Filter by fire intensity and by day or night.</p>
+            <p>25 years of satellite fire detections across California's fire seasons, 2001 to 2025, on one map. Filter by fire intensity, by date, and by day or night.</p>
             <div class="proj-links">
               <a href="https://lukkrim.github.io/DSC106-Project3/" target="_blank" rel="noopener">Open live demo</a>
               <a href="https://github.com/lukkrim/DSC106-Project3" target="_blank" rel="noopener">View code</a>
@@ -207,7 +224,7 @@
             <ul class="facts">
               <li>Fluent in <b>Java</b>, <b>Python</b>, <b>React</b> and <b>Vue</b>.</li>
               <li>GPA <b class="count" data-to="3.97" data-dec="2">3.97</b> / 4.00 · Provost Honors · Magna Cum Laude.</li>
-              <li>Interned at <b>JD.com</b> in Beijing, twice: once on ASR models, once on frontend.</li>
+              <li>Worked at <b>JD.com</b> in Beijing twice: once on speech recognition models, once on frontend.</li>
               <li>Currently researching <b>sample-efficient pretraining</b> for the BabyLM Challenge.</li>
               <li>Speaks Chinese (native) and English (fluent).</li>
               <li>Off-screen: <b>table tennis</b> 🏓 and <b>calisthenics</b> 🤸.</li>
@@ -226,10 +243,10 @@
               </div>
               <span class="date-chip">Sep 2026 → Mar 2027</span>
             </div>
-            <p>How much can a language model learn from roughly the amount of language a child hears by age 13? I'm working on sample-efficient pretraining under BabyLM's developmentally plausible data budget.</p>
+            <p>How much can a language model learn from no more words than a child hears by age 13? The BabyLM Challenge asks researchers to find out, and my capstone looks for ways to learn more from that same small amount.</p>
 
             <div class="budget">
-              <div class="budget-row"><span>BabyLM budget</span><div class="bar"><i style="--w:100%"></i></div><b><span class="count" data-to="100" data-dec="0">100</span>M words</b></div>
+              <div class="budget-row"><span>BabyLM budget</span><div class="bar"><i style="--w:100%"></i></div><b>under <span class="count" data-to="100" data-dec="0">100</span>M words</b></div>
               <div class="budget-note">≈ what a child hears by age 13. Big LLMs train on trillions of tokens.</div>
             </div>
 
@@ -266,41 +283,57 @@
               <li class="quest">
                 <div class="q-top"><h3>Frontend Developer</h3><span class="date-chip">Jul – Sep 2025</span></div>
                 <p class="q-org">JD.com (Jingdong) · Beijing</p>
+                <p class="q-sum">Mini-games in JD's finance app, and a platform merge that hit its goal of <b>20% more JD White Strip users</b>.</p>
+                <details class="q-more" open>
+                  <summary>what I did</summary>
                 <ul>
                   <li>Built interactive <b>Vue.js mini-games</b> inside JD Jinrong, JD's finance app, to keep customers engaged and make the app more fun to use.</li>
                   <li>Called cloud-server APIs and fed the results into <b>automated, AI-driven customer replies</b>, so customers got faster, real-time answers.</li>
                   <li>Helped merge two legacy projects into one unified platform, which hit the business goal of growing <b>JD White Strip</b> (JD's pay-later service) users by <b class="count" data-to="20" data-suffix="%">20%</b>.</li>
                 </ul>
+                </details>
                 <div class="chips sm"><span class="chip">Vue.js</span><span class="chip">APIs</span><span class="chip">games</span></div>
               </li>
               <li class="quest">
                 <div class="q-top"><h3>Frontend Lead / Backend SWE</h3><span class="date-chip">May 2025 – Jan 2026</span></div>
                 <p class="q-org">NoCrastination · UC San Diego</p>
+                <p class="q-sum">Set the frontend architecture, split the work across the team, and wrote backend code too.</p>
+                <details class="q-more">
+                  <summary>what I did</summary>
                 <ul>
                   <li>Led the frontend: set the <b>technical direction of the architecture</b> and how the code was structured.</li>
                   <li>Broke features into tasks and <b>delegated them across the team</b>, keeping everyone unblocked.</li>
                   <li>Also worked on the backend, writing clean, maintainable code on both sides of the stack.</li>
                 </ul>
+                </details>
                 <div class="chips sm"><span class="chip">team lead</span><span class="chip">architecture</span></div>
               </li>
               <li class="quest">
                 <div class="q-top"><h3>Frontend Software Engineer</h3><span class="date-chip">Feb – Jul 2025</span></div>
                 <p class="q-org">SkillTree · UC San Diego</p>
+                <p class="q-sum">Reusable React Native components and navigation, built closely with the design team.</p>
+                <details class="q-more">
+                  <summary>what I did</summary>
                 <ul>
                   <li>Built <b>reusable components</b> and smooth navigation across the app with <b>React Native + Expo</b>, focusing on performance and responsive layouts.</li>
                   <li>Worked closely with the UI/UX team from design through development, giving feedback on <b>usability and accessibility</b>.</li>
                   <li>Updated and refined the <b>Figma</b> prototypes myself, making sure each design was technically feasible on every platform.</li>
                 </ul>
+                </details>
                 <div class="chips sm"><span class="chip">React Native</span><span class="chip">Expo</span><span class="chip">Figma</span></div>
               </li>
               <li class="quest">
                 <div class="q-top"><h3>AI Algorithm Engineer</h3><span class="date-chip">Aug – Oct 2024</span></div>
                 <p class="q-org">JD.com (Jingdong) · Beijing</p>
+                <p class="q-sum">Measured how a neural network's size affects its word error rate in speech recognition.</p>
+                <details class="q-more">
+                  <summary>what I did</summary>
                 <ul>
                   <li>Studied how <b>neural network size relates to word error rate</b> in automatic speech recognition (ASR) models, using Python and TensorFlow.</li>
                   <li>Fit <b>polynomial regression</b> and <b>gradient descent</b> to the size-vs-error data to steer the model architecture toward better accuracy and efficiency.</li>
                   <li>Stress-tested the prototype on varied video clips, catalogued its mistakes (ignored punctuation, wrong vocabulary, misplaced sentence structure) and turned them into <b>feedback on the training data</b>.</li>
                 </ul>
+                </details>
                 <div class="chips sm"><span class="chip">Python</span><span class="chip">TensorFlow</span><span class="chip">ASR</span></div>
               </li>
             </ol>
@@ -327,16 +360,7 @@
               </div>
             </div>
             <h3 class="mini">inventory: relevant courses</h3>
-            <div class="inventory">
-              <div class="slot"><b>CSE 100</b><span>Advanced Data Structures</span></div>
-              <div class="slot"><b>CSE 101</b><span>Algorithms</span></div>
-              <div class="slot"><b>CSE 105</b><span>Theory of Computability</span></div>
-              <div class="slot"><b>CSE 120</b><span>Operating Systems</span></div>
-              <div class="slot"><b>CSE 150A</b><span>AI: Probabilistic Reasoning</span></div>
-              <div class="slot"><b>DSC 100</b><span>Data Management</span></div>
-              <div class="slot"><b>DSC 102</b><span>Scalable Analytics</span></div>
-              <div class="slot"><b>DSC 180</b><span>Capstone: BabyLM</span></div>
-            </div>
+            <p class="courses">Advanced data structures, algorithms, computability, operating systems, probabilistic AI, data management, scalable analytics, and a BabyLM capstone.</p>
           </div>
         </article>
 
@@ -467,7 +491,7 @@
   </main>
 
   <!-- ================= LOFI PLAYER ================= -->
-  <div id="player" class="player" aria-label="Lofi radio player">
+  <div id="player" class="player min" aria-label="Lofi radio player">
     <div class="player-bar">
       <span>♪ lofi.fm — live &amp; generative</span>
       <button class="p-min" id="p-min" aria-label="Minimize player">_</button>

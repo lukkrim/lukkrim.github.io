@@ -1,7 +1,0 @@
-/* Cursor sparkle trail. (Sections used to slide in as you scrolled; they now simply sit in
-   place. The .reveal class is still the hook that starts the number count-ups.) */
-
-/* sparkle trail */
-
-.spark { position: fixed; pointer-events: none; z-index: 60; font-size: 14px; color: var(--yellow); animation: spark .9s ease-out forwards; }
-@keyframes spark { to { opacity: 0; transform: translate(var(--dx), 24px) rotate(90deg) scale(.4); } }

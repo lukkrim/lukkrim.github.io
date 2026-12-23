@@ -2,6 +2,7 @@
 
 /* ---------- hero ---------- */
 #hero { position: relative; height: 420vh; }
+#hero:focus { outline: none; }
 .hero-sticky { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 #room { width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
 #room.dragging { cursor: grabbing; }
@@ -45,11 +46,13 @@
 .scroll-hint i::after { content: ''; position: absolute; left: 50%; top: 6px; width: 4px; height: 8px; margin-left: -2px; background: var(--yellow); border-radius: 2px; animation: wheel 1.6s infinite; }
 @keyframes wheel { 0% { opacity: 0; transform: translateY(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(12px); } }
 .click-hint {
-  position: absolute; right: 22px; top: 20px; font-family: var(--hand); font-size: 24px; color: var(--yellow);
+  position: absolute; right: 22px; top: 70px; /* below the version switch */ font-family: var(--hand); font-size: 24px; color: var(--yellow);
   transform: rotate(3deg); transition: opacity .4s;
 }
-/* the room is light while the sun is up, so the yellow hint switches to ink */
+/* the room is light while the sun is up, so the hints switch to ink */
 html[data-sky="day"] .click-hint, html[data-sky="golden"] .click-hint { color: var(--ink); }
+html[data-sky="day"] .scroll-hint, html[data-sky="golden"] .scroll-hint { color: var(--ink); }
+html[data-sky="day"] .scroll-hint i, html[data-sky="golden"] .scroll-hint i { border-color: var(--ink); }
 .hover-label {
   position: fixed; left: 0; top: 0; z-index: 5;
   font-family: var(--pix); font-size: 20px; padding: 2px 10px;
@@ -62,10 +65,10 @@ html[data-sky="day"] .click-hint, html[data-sky="golden"] .click-hint { color: v
 body.no-webgl #hero { height: 100vh; }
 body.no-webgl #room, body.no-webgl .hero-words, body.no-webgl .click-hint { display: none; }
 body.no-webgl .noscene { display: grid; place-content: center; height: 100%; text-align: center; background: radial-gradient(circle at 50% 30%, #3a3468, var(--night)); }
-body.no-webgl .noscene h1 { font-family: var(--display); font-size: clamp(40px, 8vw, 96px); margin: 0; color: var(--yellow); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 5px 5px 0 var(--ink); }
+body.no-webgl .noscene-title { font-family: var(--display); font-size: clamp(40px, 8vw, 96px); margin: 0; color: var(--yellow); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 5px 5px 0 var(--ink); }
 
 @media (max-width: 720px) {
-  .w1 { left: 5vw; top: 10vh; } .w2 { right: 5vw; top: 12vh; } .w3 { left: 5vw; top: 11vh; } .w4 { right: 5vw; bottom: 18vh; }
+  .w1 { left: 5vw; top: 10vh; font-size: clamp(30px, 9.2vw, 60px); white-space: nowrap; } .w2 { right: 5vw; top: 12vh; } .w3 { left: 5vw; top: 11vh; } .w4 { right: 5vw; bottom: 18vh; }
   .click-hint { display: none; }
   .swipe-hint { bottom: 132px; }
 }

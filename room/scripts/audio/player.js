@@ -1,7 +1,9 @@
-// player.js — the lofi radio player in the corner: buttons, volume, minimize to a pill,
+// player.js — the lofi radio player in the corner. It starts as a small pill, opens when the
+// music starts, and tucks itself away again once you scroll down to read: buttons, volume,
 // the "M" shortcut, the live chord/key readout, and the little visualizer.
 import { $ } from '../lib/dom.js';
 import { isBooted } from '../intro/boot.js';
+import { heroProgress } from '../hero/hero.js';
 
 export function initPlayer(radio) {
   const player = $('#player');
@@ -18,14 +20,28 @@ export function initPlayer(radio) {
     e.currentTarget.classList.toggle('on', radio.rainOn);
   });
   $('#p-vol').addEventListener('input', (e) => radio.setVolume(+e.target.value));
-  $('#p-min').addEventListener('click', () => { player.classList.add('min'); pill.classList.add('show'); });
-  pill.addEventListener('click', () => { player.classList.remove('min'); pill.classList.remove('show'); });
+  function setOpen(open) {
+    player.classList.toggle('min', !open);
+    player.inert = !open; // the hidden one can't be tabbed into
+    pill.classList.toggle('show', !open);
+  }
+  setOpen(false);
+  $('#p-min').addEventListener('click', () => { setOpen(false); pill.focus(); });
+  pill.addEventListener('click', () => { setOpen(true); playBtn.focus(); });
+  // it covers text down in the page, so it closes on the way there (opening it there keeps it open)
+  let reading = false;
+  window.addEventListener('scroll', () => {
+    const now = heroProgress() > 0.95;
+    if (now && !reading) setOpen(false);
+    reading = now;
+  }, { passive: true });
   window.addEventListener('keydown', (e) => {
     if (!isBooted() || e.target.matches('input, textarea')) return;
     if (e.key === 'm' || e.key === 'M') radio.toggle();
   });
 
   radio.on('state', (on) => {
+    if (on && !reading) setOpen(true);
     playBtn.textContent = on ? '❚❚' : '▶';
     playBtn.setAttribute('aria-label', on ? 'Pause' : 'Play');
     player.classList.toggle('playing', on);

@@ -1,6 +1,7 @@
 // boot.js — the BIOS-style boot screen. Types out a few lines, then waits for
-// "tune in" (Enter, with music) or "enter quietly" (Esc).
-import { $, reduceMotion, wait } from '../lib/dom.js';
+// "tune in" (Enter, with music) or "enter quietly" (Esc). Shown on the first visit only;
+// after that the page opens straight into the room, quietly.
+import { $, reduceMotion, store, wait } from '../lib/dom.js';
 
 const bootLines = [
   ['samson.dev bios v2.7 ', 'hl', '☾'],
@@ -19,7 +20,7 @@ export function initBoot({ onEnter }) {
   const bootLog = $('#boot-log');
 
   async function typeBoot() {
-    const quick = reduceMotion || sessionStorage.getItem('booted');
+    const quick = reduceMotion;
     for (const [tag, cls, text] of bootLines) {
       if (booted) return; // the visitor skipped ahead; the boot screen is going away
       const line = document.createElement('div');
@@ -49,10 +50,14 @@ export function initBoot({ onEnter }) {
   function enter(withMusic) {
     if (booted) return;
     booted = true;
-    try { sessionStorage.setItem('booted', '1'); } catch {}
+    store.set('room:seen', '1');
     $('#boot').classList.add('gone');
     document.body.classList.remove('is-booting');
     onEnter(withMusic);
+    // keyboard users carry on from the top of the page, not from nowhere
+    const at = $('#hero');
+    at.setAttribute('tabindex', '-1');
+    at.focus({ preventScroll: true });
     setTimeout(() => $('#boot').remove(), 900);
   }
 
@@ -60,8 +65,11 @@ export function initBoot({ onEnter }) {
   $('#enter-quiet').addEventListener('click', () => enter(false));
   window.addEventListener('keydown', (e) => {
     if (booted) return;
-    if (e.key === 'Enter') { e.preventDefault(); enter(true); }
+    // Enter anywhere means "tune in", except on a button or link, which does its own thing
+    if (e.key === 'Enter' && !e.target.closest?.('button, a')) { e.preventDefault(); enter(true); }
     if (e.key === 'Escape') enter(false);
   });
-  typeBoot();
+  window.__started = true;
+  if (store.get('room:seen') === '1') enter(false);
+  else typeBoot();
 }

@@ -21,3 +21,12 @@
 .boot-hint { width: 100%; font-family: var(--pix); font-size: 19px; color: #9aa0d8; margin: 6px 0 0; }
 .cassette-ico { font-size: .9em; }
 @keyframes blink { 50% { opacity: 0; } }
+
+/* No JavaScript, a repeat visit, or code that never arrived: no boot screen in the way */
+html:not(.js) #boot, html.returning #boot, html.late #boot { display: none; }
+html:not(.js) #hero, html.late #hero { height: auto; }
+html:not(.js) body.is-booting, html.late body.is-booting { overflow: auto; }
+html:not(.js) .site-switch, html.late .site-switch { opacity: 1 !important; pointer-events: auto !important; }
+html:not(.js) .hero-sticky { height: 90px; }
+html:not(.js) :is(#room, .hero-words, .hero-ui, .player, .player-pill) { display: none; }
+html:not(.js) main, html.late main { margin-top: 0; }

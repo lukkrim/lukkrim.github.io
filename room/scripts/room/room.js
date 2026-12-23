@@ -21,6 +21,7 @@ import { buildFloorPlant } from './props/floor-plant.js';
 import { buildWhiteboard } from './props/whiteboard.js';
 import { lookAt } from './sky-looks.js';
 import { onSky, skipAhead } from '../../../shared/daylight.js';
+import { reduceMotion } from '../lib/dom.js';
 
 export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -219,14 +220,14 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    time += dt;
+    if (!reduceMotion) time += dt; // plants, steam and lights hold still under reduced motion
 
     progress += (target - progress) * Math.min(1, dt * 5);
     if (!Number.isFinite(progress)) progress = target;
     const p = Math.min(0.9995, Math.max(0, progress));
     posPath.getPointAt(p, camera.position);
     lookPath.getPointAt(p, tmp);
-    const pf = 1 - Math.min(1, p / 0.85); // parallax fades as we approach the screen
+    const pf = reduceMotion ? 0 : 1 - Math.min(1, p / 0.85); // parallax fades as we approach the screen
     if (pointer.x < 5) parallax.lerp(pointer, dt * 3);
     else parallax.lerp({ x: 0, y: 0 }, dt * 2);
     camera.position.x += parallax.x * 0.18 * pf;
@@ -244,7 +245,7 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
     camera.lookAt(tmp);
 
     // rain, steam, cat, ping-pong ball, plants, string lights, laptop screen, clock, curtains, record
-    animated.forEach((a) => a.update(dt, time));
+    animated.forEach((a) => a.update(reduceMotion && a === outside ? 0 : dt, time));
     stepSky(dt);
     if (curtains.closed() !== lastShut) { lastShut = curtains.closed(); applySky(); }
 
