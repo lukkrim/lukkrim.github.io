@@ -183,65 +183,65 @@ Phones, keyboard, loading and sharing:
 Four more reviews (atrium code, atrium look, lofi room, first-time visitor), plus a separate bug and phone-speed pass in Airmail. Items are marked "built locally, not live yet" until they are pushed.
 
 Lofi room, bugs:
-- [ ] If the 3D code can't load, the whole page below stays invisible; show the text instead *(built locally, not live yet)*
-- [ ] On a very slow connection the first screen goes blank and the keyboard shortcuts die once the code arrives *(built locally, not live yet)*
-- [ ] Links to a section (`/room/#research`) always open at the top *(built locally, not live yet)*
-- [ ] Cmd+M (minimize) starts the music; Cmd/Alt+arrow also turns the room *(built locally, not live yet)*
-- [ ] Load a smaller three.js file, and the code files in parallel *(built locally, not live yet)*
-- [ ] Speech bubbles get squashed and run off the screen on phones *(built locally, not live yet)*
+- [x] If the 3D code can't load, the whole page below stays invisible; show the text instead
+- [x] On a very slow connection the first screen goes blank and the keyboard shortcuts die once the code arrives
+- [x] Links to a section (`/room/#research`) always open at the top
+- [x] Cmd+M (minimize) starts the music; Cmd/Alt+arrow also turns the room
+- [x] Load a smaller three.js file, and the code files in parallel
+- [x] Speech bubbles get squashed and run off the screen on phones
 
 Lofi room, using it:
-- [ ] Phones: the music button and the atrium/room switch cover text while reading *(built locally, not live yet)*
-- [ ] Phones: links to the sections near the top (the only menu sits below everything), a shorter page, and Contact last *(built locally, not live yet)*
-- [ ] Laptops: keep the links window in view while reading, not the weather box *(built locally, not live yet)*
-- [ ] Phones get a hint that things can be tapped; bigger click areas on the thin props; the whole laptop is clickable *(built locally, not live yet)*
-- [ ] The window's label says what clicking does ("skip ahead in time") *(built locally, not live yet)*
-- [ ] Keyboard and screen readers: real section headings, a list of buttons for the things in the room, no jump past the first screen *(built locally, not live yet)*
-- [ ] Take "samson.dev" out of the room (I don't own that address) *(built locally, not live yet)*
+- [x] Phones: the music button and the atrium/room switch cover text while reading
+- [x] Phones: links to the sections near the top (the only menu sits below everything), a shorter page, and Contact last
+- [x] Laptops: keep the links window in view while reading, not the weather box
+- [x] Phones get a hint that things can be tapped; bigger click areas on the thin props; the whole laptop is clickable
+- [x] The window's label says what clicking does ("skip ahead in time")
+- [x] Keyboard and screen readers: real section headings, a list of buttons for the things in the room, no jump past the first screen
+- [x] Take "samson.dev" out of the room (I don't own that address)
 
 Lofi room, the picture:
-- [ ] The lamp no longer hides the cat, and the curtain no longer hides the moon and the sunset sun *(built locally, not live yet)*
-- [ ] Soft shadows where furniture meets the floor; sunrise and sunset look different from each other *(built locally, not live yet)*
-- [ ] A patch of window light on the floor that follows the time of day and the curtains *(built locally, not live yet)*
-- [ ] Real San Diego rain in the window by day (night keeps its cozy rain) *(built locally, not live yet)*
+- [x] The lamp no longer hides the cat, and the curtain no longer hides the moon and the sunset sun
+- [x] Soft shadows where furniture meets the floor; sunrise and sunset look different from each other
+- [x] A patch of window light on the floor that follows the time of day and the curtains
+- [x] Real San Diego rain in the window by day (night keeps its cozy rain)
 
 Atrium, using it:
-- [ ] An opened role fades out while it is still being read, worst on phones; long blocks should only fade at the edges *(built locally, not live yet)*
-- [ ] Project pages scroll when they don't fit (short laptop windows, 150% zoom) *(built locally, not live yet)*
-- [ ] Project pages: the project's name is the heading and the browser tab's title *(built locally, not live yet)*
-- [ ] First screen says I'm open to internships and research; its third link goes to my experience *(built locally, not live yet)*
-- [ ] A résumé link under "Where I've worked."; Contact's links clear the bottom bar on phones *(built locally, not live yet)*
-- [ ] Contact, tags and Community text are readable at midday *(built locally, not live yet)*
-- [ ] Screen readers hear which project "View project" opens and when the project changes; the page behind an open project is switched off; job titles are headings *(built locally, not live yet)*
-- [ ] Course names instead of bare course codes *(built locally, not live yet)*
+- [x] An opened role fades out while it is still being read, worst on phones; long blocks should only fade at the edges
+- [x] Project pages scroll when they don't fit (short laptop windows, 150% zoom)
+- [x] Project pages: the project's name is the heading and the browser tab's title
+- [x] First screen says I'm open to internships and research; its third link goes to my experience
+- [x] A résumé link under "Where I've worked."; Contact's links clear the bottom bar on phones
+- [x] Contact, tags and Community text are readable at midday
+- [x] Screen readers hear which project "View project" opens and when the project changes; the page behind an open project is switched off; job titles are headings
+- [x] Course names instead of bare course codes
 
 Atrium, bugs and speed:
-- [ ] Every switch to another tab and back adds one more drawing loop, so the page gets heavier each time *(built locally, not live yet)*
-- [ ] A slow or blocked Google Fonts leaves the page blank; load the fonts beside the page instead of in front of it *(built locally, not live yet)*
-- [ ] Low Power Mode (30 frames a second) permanently drops the scene to a blurry resolution *(built locally, not live yet)*
-- [ ] Back from the lofi room can bounce straight back to the room *(built locally, not live yet)*
-- [ ] A shape can freeze half-broken when a project is opened, or a section clicked, in the middle of a morph *(built locally, not live yet)*
-- [ ] `/#work` (used by the 404 page) opens on a half-broken shape *(built locally, not live yet)*
-- [ ] Phones: the scene is stretched while the browser toolbar shows, and rebuilt each time it hides *(built locally, not live yet)*
-- [ ] Back after "Next project" lands on the wrong project; resizing can leave the wrong section active *(built locally, not live yet)*
-- [ ] One failed weather check no longer stops the rain for 15 minutes *(built locally, not live yet)*
-- [ ] Lighter: smaller three.js file, simpler tree leaves (about 130,000 fewer triangles a frame), baked files start loading at once, no wasted shadows, and phones stop drawing the scene behind an open project *(built locally, not live yet)*
+- [x] Every switch to another tab and back adds one more drawing loop, so the page gets heavier each time
+- [x] A slow or blocked Google Fonts leaves the page blank; load the fonts beside the page instead of in front of it
+- [x] Low Power Mode (30 frames a second) permanently drops the scene to a blurry resolution
+- [x] Back from the lofi room can bounce straight back to the room
+- [x] A shape can freeze half-broken when a project is opened, or a section clicked, in the middle of a morph
+- [x] `/#work` (used by the 404 page) opens on a half-broken shape
+- [x] Phones: the scene is stretched while the browser toolbar shows, and rebuilt each time it hides
+- [x] Back after "Next project" lands on the wrong project; resizing can leave the wrong section active
+- [x] One failed weather check no longer stops the rain for 15 minutes
+- [x] Lighter: smaller three.js file, simpler tree leaves (about 130,000 fewer triangles a frame), baked files start loading at once, no wasted shadows, and phones stop drawing the scene behind an open project
 
 Atrium, the picture (what the reference reel has that ours lacks):
-- [ ] The glowing object lights the room: its colour falls on the concrete, canopy and leaves, and a click flashes it *(built locally, not live yet)*
-- [ ] Sun or moonlight through leaves on the blank wall right of the canopy (desktop) *(built locally, not live yet)*
-- [ ] Shapes have a bright near side and a dimmer far side, with richer colours instead of clipping to white *(built locally, not live yet)*
-- [ ] A dotted light panel under the canopy that takes each shape's colour *(built locally, not live yet)*
-- [ ] Research: a net with fewer nodes and clear links instead of a fuzzy ball *(built locally, not live yet)*
-- [ ] About: real continents on the globe, so China → Brooklyn → San Diego can be read *(built locally, not live yet)*
-- [ ] Contact: show the whole envelope and the courtyard instead of bare floor; no wall drip marks on the floor *(built locally, not live yet)*
-- [ ] Midday: calmer light shaft and leaves, so it looks like sun rather than glare *(built locally, not live yet)*
-- [ ] Phones: brighter shapes and a softer shaft *(built locally, not live yet)*
+- [x] The glowing object lights the room: its colour falls on the concrete, canopy and leaves, and a click flashes it
+- [x] Sun or moonlight through leaves on the blank wall right of the canopy (desktop)
+- [x] Shapes have a bright near side and a dimmer far side, with richer colours instead of clipping to white
+- [x] A dotted light panel under the canopy that takes each shape's colour
+- [x] Research: a net with fewer nodes and clear links instead of a fuzzy ball
+- [x] About: real continents on the globe, so China → Brooklyn → San Diego can be read
+- [x] Contact: show the whole envelope and the courtyard instead of bare floor; no wall drip marks on the floor
+- [x] Midday: calmer light shaft and leaves, so it looks like sun rather than glare
+- [x] Phones: brighter shapes and a softer shaft
 
 Project pages, both versions:
-- [ ] Truer, more specific text, with a short "How it works" list where the repo backs it up *(built locally, not live yet)*
-- [ ] Sharper, current screenshots (1440x900): Lakeside's terrace, an Airmail flight, the busy hour on the bike map *(built locally, not live yet)*
-- [ ] Say that Fire Footprint covers Southern California and was a team project; stop listing Blender for Airmail *(built locally, not live yet)*
+- [x] Truer, more specific text, with a short "How it works" list where the repo backs it up
+- [x] Sharper, current screenshots (1440x900): Lakeside's terrace, an Airmail flight, the busy hour on the bike map
+- [x] Say that Fire Footprint covers Southern California and was a team project; stop listing Blender for Airmail
 
 ## Needs something from me
 
