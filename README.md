@@ -35,7 +35,10 @@ shared/
   daylight.js         where the sun is over San Diego right now (both versions use it)
   projects/           project screenshots used by both versions
   og-atrium.jpg       share card shown when the site is linked (rendered from the atrium scene)
+  og-room.jpg         the same for the lofi room
 v2/index.html         redirect to /
+404.html              shown for any address that doesn't exist
+robots.txt, sitemap.xml   for search engines
 plan.md               to-do list for the site
 ```
 

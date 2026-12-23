@@ -3,12 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <script src="shared/theme.js"></script>
+  <script>
+    // With JavaScript the page starts under a loader; without it, everything is plain and visible.
+    // If the page's own code never gets going, uncover the text anyway.
+    document.documentElement.classList.add('js');
+    setTimeout(function () { if (!window.__started) document.documentElement.classList.add('late'); }, 10000);
+  </script>
   <script src="shared/select-guard.js" defer></script>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Samson Wan</title>
-  <meta name="description" content="Samson (Rensong) Wan: Math-CS and Data Science at UC San Diego. Frontends people enjoy, and research on tiny language models." />
+  <meta name="description" content="Samson (Rensong) Wan studies Math-CS and Data Science at UC San Diego, class of 2027. Frontend work at JD.com, and research on small language models." />
   <meta property="og:title" content="Samson Wan" />
-  <meta property="og:description" content="Math-CS + Data Science @ UCSD. I build frontends and train tiny language models." />
+  <meta property="og:description" content="Math-CS and Data Science at UC San Diego, class of 2027. Frontend work at JD.com, and research on small language models." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Samson Wan" />
   <meta property="og:url" content="https://lukkrim.github.io/" />
@@ -32,7 +38,41 @@
       }
     }
   </script>
+  <!-- fetch the code files side by side instead of one after another -->
+  <link rel="modulepreload" href="atrium/js/content.js" />
+  <link rel="modulepreload" href="atrium/js/shapes.js" />
+  <link rel="modulepreload" href="atrium/js/stage.js" />
+  <link rel="modulepreload" href="atrium/js/atrium.js" />
+  <link rel="modulepreload" href="atrium/js/particles.js" />
+  <link rel="modulepreload" href="atrium/js/sky.js" />
+  <link rel="modulepreload" href="shared/daylight.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/Pass.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/MaskPass.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/ShaderPass.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/OutputPass.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/CopyShader.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/LuminosityHighPassShader.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/OutputShader.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/objects/Reflector.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js" />
   <script type="module" src="atrium/js/main.js"></script>
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Person",
+      "name": "Samson Wan",
+      "alternateName": "Rensong Wan",
+      "url": "https://lukkrim.github.io/",
+      "affiliation": { "@type": "CollegeOrUniversity", "name": "University of California San Diego" },
+      "sameAs": ["https://github.com/lukkrim", "https://linkedin.com/in/lukrim"]
+    }
+  </script>
 </head>
 <body>
   <a class="skip" href="#work">Skip to the work</a>
@@ -48,14 +88,14 @@
       <div class="loader__bar"><i id="loadBar"></i></div>
       <p class="mono dim" id="loadMsg">pouring concrete</p>
     </div>
-    <p class="loader__skip mono dim">press any key to skip</p>
+    <p class="loader__skip mono dim">press any key or tap to skip</p>
   </div>
 
   <!-- HUD: always on screen -->
   <header class="hud hud--top">
     <a class="brand" href="#index" data-nav>
       <span class="brand__mark" aria-hidden="true">✦</span> Samson Wan
-          </a>
+    </a>
     <nav class="nav mono" aria-label="Sections">
       <a href="#index" data-nav="index">Index</a>
       <a href="#work" data-nav="work">Work</a>
@@ -77,10 +117,26 @@
     <span aria-hidden="true"><span class="dim">San Diego</span> <span id="clock">--:--:--</span> <span class="dim" id="skyWord"></span></span>
     <span class="hud__mid" id="hudHint" aria-hidden="true">scroll ↓</span>
     <div class="hud__end">
-      <span aria-hidden="true"><span class="dim hud__coords">32.88°N 117.24°W</span> <span id="hudCount">01 / 06</span></span>
       <button class="calm-toggle mono" type="button" id="calmToggle" aria-pressed="false">Less motion</button>
+      <button class="menu-btn mono" type="button" id="menuBtn" aria-haspopup="dialog">Menu</button>
     </div>
   </div>
+  <!-- section menu for phones and small tablets, where the top bar has no room for one -->
+  <dialog class="menu" id="menu" aria-label="Menu">
+    <nav aria-label="Sections">
+      <a href="#index">Index</a>
+      <a href="#work">Work</a>
+      <a href="#research">Research</a>
+      <a href="#about">About</a>
+      <a href="#experience">Experience</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <div class="menu__foot">
+      <a class="btn mono" href="shared/samson-wan-resume.pdf" target="_blank" rel="noopener">Résumé (PDF) <span aria-hidden="true">↗</span></a>
+      <button class="btn btn--ghost mono" type="button" id="menuClose">Close</button>
+    </div>
+  </dialog>
+
   <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
   <!-- callout line from the object to its label -->
@@ -93,11 +149,12 @@
     <!-- 01 index -->
     <section class="screen screen--index" id="index" data-section="index">
       <div class="intro">
-        <h1 class="display">Samson Wan</h1>
-        <p class="lede">Math-CS + Data Science at UC San Diego. I build frontends people enjoy using, and I research how tiny language models can learn more from less.</p>
+        <h1 class="display" aria-label="Samson Wan">Samson Wan</h1>
+        <p class="lede">I study Math-CS and Data Science at UC San Diego, class of 2027. I've built frontends at JD.com in Beijing, and I research how small language models can learn more from less text.</p>
         <div class="row">
           <a class="btn mono" href="#work">See the work <span aria-hidden="true">↓</span></a>
-          <a class="btn btn--ghost mono" href="room/" data-site-to="room">Visit the lofi room <span aria-hidden="true">☾</span></a>
+          <a class="btn btn--ghost mono" href="shared/samson-wan-resume.pdf" target="_blank" rel="noopener">Résumé (PDF) <span aria-hidden="true">↗</span></a>
+          <a class="link mono row__link" href="room/" data-site-to="room">Lofi room <span aria-hidden="true">☾</span></a>
         </div>
       </div>
       <aside class="callout" id="moonCallout" data-callout="index">
@@ -110,8 +167,16 @@
     <!-- 02 work -->
     <section class="work" id="work" data-section="work">
       <div class="work__stick">
+        <h2 class="sr-only">Work</h2>
         <div class="index-list">
-          <ol id="projectList" class="mono"></ol>
+          <!-- main.js turns this into the scrolling index; without it, it is a plain list of links -->
+          <ol id="projectList" class="mono">
+            <li><a href="https://lukkrim.github.io/lakeside/">Lakeside Swing</a>: a rope swing over a lake at night, drawn in glowing dots with WebGL2.</li>
+            <li><a href="https://lukkrim.github.io/airmail/">Airmail</a>: a daily game where you fold a letter into a paper plane and fly it on the real wind. In progress.</li>
+            <li><a href="https://lukkrim.github.io/DSC106-FinalProject/">What Does a Genre Sound Like?</a>: an interactive story about 33,000 songs in six genres.</li>
+            <li><a href="https://lukkrim.github.io/DSC106-Project3/">California’s Shifting Fire Footprint</a>: 25 years of satellite fire detections on one map.</li>
+            <li><a href="https://lukkrim.github.io/bikewatching/">Bikewatching</a>: Boston’s bike-share traffic by time of day.</li>
+          </ol>
           <p class="mono dim index-list__hint">scroll, pick one, or press ← →</p>
         </div>
         <aside class="callout callout--work" id="workCallout" data-callout="work">
@@ -129,7 +194,7 @@
       <div class="panel">
         <h2 class="display">How much can a model learn from what a child hears?</h2>
         <p class="meta mono dim">Undergraduate researcher, DSC 180 capstone, UC San Diego<br />Sep 2026 – Mar 2027</p>
-        <p>I'm working on sample-efficient pretraining under BabyLM's developmentally plausible data budget: about <strong>100M words</strong>, roughly what a child hears by age 13. Big LLMs train on trillions of tokens.</p>
+        <p>The BabyLM Challenge asks researchers to train a language model on no more words than a child hears by age 13: <strong>under 100M</strong>. Big LLMs train on trillions of tokens. My capstone looks for ways to learn more from that same small amount.</p>
         <p><span class="mono hl">My idea:</span> let the model sharpen its own learning signal. A self-improving objective that combines self-distillation from an EMA teacher with dynamic loss-based sample reweighting, so no external teacher and no extra data are needed.</p>
         <div class="grid2 mono" role="table" aria-label="Ablation design">
           <span role="row" class="grid2__row"><span role="columnheader"></span><span role="columnheader" class="dim">reweight off</span><span role="columnheader" class="dim">reweight on</span></span>
@@ -137,6 +202,7 @@
           <span role="row" class="grid2__row"><span class="dim" role="rowheader">EMA distill on</span><span role="cell"><button class="cell" type="button" data-focus="distill" aria-pressed="false">Distill only</button></span><span role="cell"><button class="cell cell--hi" type="button" data-focus="combined" aria-pressed="false">Combined ✦</button></span></span>
         </div>
         <p class="small dim">Architecture, tokenizer, data, token budget and hyperparameters stay fixed, so each cell isolates one component. Pick a cell to light up the part of the net it changes.</p>
+        <p class="small dim">I also co-wrote my team's proposal on using prosody, the rhythm and melody of speech, in low-data training. The team picked it as our direction for the second quarter.</p>
         <ul class="chips mono" aria-label="Evaluated with">
           <li>BLiMP</li><li>BLiMP Supplement</li><li>EWoK</li><li>(Super)GLUE</li><li>loss curves</li><li>× seeds</li>
         </ul>
@@ -152,7 +218,7 @@
         <dl class="facts mono">
           <dt>Stack</dt><dd>Java, Python, React, Vue</dd>
           <dt>GPA</dt><dd>3.97 / 4.00, Provost Honors, Magna Cum Laude</dd>
-          <dt>Interned</dt><dd>JD.com, Beijing, twice: ASR models, then frontend</dd>
+          <dt>Worked at</dt><dd>JD.com, Beijing, twice: ASR models, then frontend</dd>
           <dt>Speaks</dt><dd>Chinese (native), English (fluent)</dd>
           <dt>Off-screen</dt><dd>Table tennis, calisthenics</dd>
         </dl>
@@ -164,16 +230,16 @@
       <div class="panel panel--wide">
         <h2 class="display">Where I've worked.</h2>
         <div class="roles">
-          <details>
-            <summary><span class="role__title">Frontend Developer</span><span class="mono dim">JD.com, Beijing</span><span class="mono dim role__when">Jul – Sep 2025</span></summary>
+          <details open>
+            <summary><span class="role__title">Frontend Developer</span><span class="mono dim">JD.com, Beijing</span><span class="mono dim role__when">Jul – Sep 2025</span><span class="role__sum">Vue.js mini-games in JD's finance app, and a platform merge that hit its goal of 20% more JD White Strip users.</span></summary>
             <ul>
               <li>Built interactive Vue.js mini-games inside JD Jinrong, JD's finance app, to keep customers engaged.</li>
               <li>Fed cloud-server API results into automated, AI-driven customer replies, so customers got faster answers.</li>
-              <li>Helped merge two legacy projects into one platform, which hit the goal of growing JD White Strip users by 20%.</li>
+              <li>Helped merge two legacy projects into one platform, which hit the goal of growing JD White Strip users (JD's pay-later service) by 20%.</li>
             </ul>
           </details>
           <details>
-            <summary><span class="role__title">Frontend Lead / Backend SWE</span><span class="mono dim">NoCrastination, UCSD</span><span class="mono dim role__when">May 2025 – Jan 2026</span></summary>
+            <summary><span class="role__title">Frontend Lead / Backend SWE</span><span class="mono dim">NoCrastination, UCSD</span><span class="mono dim role__when">May 2025 – Jan 2026</span><span class="role__sum">Set the frontend architecture, split the work across the team, and wrote backend code too.</span></summary>
             <ul>
               <li>Led the frontend: set the technical direction of the architecture and how the code was structured.</li>
               <li>Broke features into tasks and delegated them across the team, keeping everyone unblocked.</li>
@@ -181,7 +247,7 @@
             </ul>
           </details>
           <details>
-            <summary><span class="role__title">Frontend Software Engineer</span><span class="mono dim">SkillTree, UCSD</span><span class="mono dim role__when">Feb – Jul 2025</span></summary>
+            <summary><span class="role__title">Frontend Software Engineer</span><span class="mono dim">SkillTree, UCSD</span><span class="mono dim role__when">Feb – Jul 2025</span><span class="role__sum">Reusable React Native components and navigation, built closely with the design team.</span></summary>
             <ul>
               <li>Built reusable components and smooth navigation with React Native + Expo, focused on performance and responsive layouts.</li>
               <li>Worked with the UI/UX team from design through development, giving feedback on usability and accessibility.</li>
@@ -189,7 +255,7 @@
             </ul>
           </details>
           <details>
-            <summary><span class="role__title">AI Algorithm Engineer</span><span class="mono dim">JD.com, Beijing</span><span class="mono dim role__when">Aug – Oct 2024</span></summary>
+            <summary><span class="role__title">AI Algorithm Engineer</span><span class="mono dim">JD.com, Beijing</span><span class="mono dim role__when">Aug – Oct 2024</span><span class="role__sum">Measured how a neural network's size affects its word error rate in speech recognition.</span></summary>
             <ul>
               <li>Studied how neural network size relates to word error rate in speech recognition models (Python, TensorFlow).</li>
               <li>Fit polynomial regression and gradient descent to the size-vs-error data to steer the architecture.</li>
@@ -240,7 +306,7 @@
   <!-- project detail -->
   <div class="detail" id="detail" hidden role="dialog" aria-modal="true" aria-labelledby="dHead">
     <div class="detail__text">
-      <button class="link mono" type="button" id="dBack">← To index</button>
+      <button class="link mono" type="button" id="dBack">← Back to work</button>
       <p class="tags mono" id="dTags"></p>
       <h2 class="display" id="dHead"></h2>
       <p id="dBody"></p>
@@ -257,6 +323,5 @@
     </figure>
   </div>
 
-  <noscript><p class="noscript">This version needs JavaScript for the 3D scene. The <a href="room/">lofi room version</a> has everything too.</p></noscript>
 </body>
 </html>

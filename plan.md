@@ -43,17 +43,17 @@ Only things that do something or say something about me.
 
 - [x] ~~Keep the retro window style for one or two signature pieces; set the other sections as plain text~~ Decided against (tried it): every section keeps its retro window box, which keeps the page organized
 - [x] Remove the slide-in animation on every section (number count-ups and the budget bar stay)
-- [ ] Remove the sparkle trail behind the mouse
-- [ ] Say hello once instead of three times (room title, laptop screen, name tag)
+- [ ] Remove the sparkle trail behind the mouse *(built locally, not live yet)*
+- [ ] Say hello once instead of three times (room title, laptop screen, name tag) *(built locally, not live yet)*
 
 ## 4. Shorter and easier to get through
 
 The page is about 8,600px tall on desktop and 12,700px on a phone.
 
-- [ ] Make experience bullets expandable
-- [ ] Shrink the course grid to one line
-- [ ] Shrink the music player to a small pill until someone presses play (it covers text on laptop screens)
-- [ ] Let returning visitors skip the boot screen (it only remembers within one browser session now)
+- [ ] Make experience bullets expandable *(built locally, not live yet)*
+- [ ] Shrink the course grid to one line *(built locally, not live yet)*
+- [ ] Shrink the music player to a small pill until someone presses play (it covers text on laptop screens) *(built locally, not live yet)*
+- [ ] Let returning visitors skip the boot screen (it only remembers within one browser session now) *(built locally, not live yet)*
 
 ## Atrium version (now the front page)
 
@@ -129,13 +129,64 @@ The far apartment block reads as a flat grey wall with random lit squares throug
   - Live. Clumps of strands of different lengths on both ledges; they sway from the edge, so the tips move most.
 - [x] A few leaves floating on the pool that bob when a click ripple passes under them
   - Live. Eight fallen leaves on the part of the pool the cameras can see; each rides a click ripple up and over and tips with the wave. They hold still in Less motion.
-- [ ] Low mist drifting just above the water at night and when it rains
-- [ ] A plain concrete bench on the deck, for human scale
+- [ ] Low mist drifting just above the water at night and when it rains *(built locally, not live yet)*
+  - Thicker in the rain at any hour, none on a clear day; about 1 ms of GPU per frame on desktop. It holds still in Less motion.
+- [ ] A plain concrete bench on the deck, for human scale *(built locally, not live yet)*
+  - On the far deck by the right-hand planters, baked in with the rest of the concrete (its shadow is real).
+
+### Site review, 2026-12-22
+
+Three reviews (design and wording, 3D scene and motion, phones/accessibility/loading), with the main findings checked in the code. Each item is marked "built locally, not live yet" until it is pushed.
+
+Scene and motion:
+- [ ] Pool reflection: most sections shift the view sideways for the text, and the mirror shifts the wrong way, so part of the water shows a smeared edge (worst in About and Experience) *(built locally, not live yet)*
+- [ ] Plants and floating leaves are lit through solid concrete (yellow at night, neon at midday): shorten the uplights' reach and narrow the skylight once the baked concrete has loaded *(built locally, not live yet)*
+- [ ] Airmail shape: turn the plane so it reads as a folded paper plane instead of a comet *(built locally, not live yet)*
+- [ ] Lakeside shape: tilt the water rings toward the camera so they read as water instead of a flat bar *(built locally, not live yet)*
+- [ ] Fire shape: fuller base, separate tongues and a deeper orange *(built locally, not live yet)*
+- [ ] Moon shape: no ring (it looks like Saturn), darker craters and seas *(built locally, not live yet)*
+- [ ] Contact: frame the whole envelope with the pool and steps; take the wall's round tie-holes off the floor *(built locally, not live yet)*
+- [ ] Daytime should look like day, and rain should look grey instead of keeping the sunset colours *(built locally, not live yet)*
+- [ ] The glass panes open downward; they should open upward like gull wings *(built locally, not live yet)*
+- [ ] Bloom at half size on phones (the setting is there but never takes effect), and as the first step down on slow laptops *(built locally, not live yet)*
+- [ ] "Less motion" also stops the dust, specks and light-shaft drift; dust falls at the same speed on every screen; nothing is redrawn while nothing moves *(built locally, not live yet)*
+
+Design and wording:
+- [ ] First screen: say what I've done (JD.com, class of 2027, language-model research), add a résumé button, make the moon label smaller *(built locally, not live yet)*
+- [ ] Experience: a one-line summary on every role, with the newest one open, so the results show without a click *(built locally, not live yet)*
+- [ ] Project pages: "Stack" lists real tools (check each repo) *(built locally, not live yet)*
+- [ ] Research: explain what BabyLM is and add the prosody proposal the room and résumé already mention *(built locally, not live yet)*
+- [ ] Small labels are too small (9.5–11.5px capitals): bigger, and fewer of them *(built locally, not live yet)*
+- [ ] `#work/<project>` links also work when the page is already open *(built locally, not live yet)*
+- [ ] Wording: "To index" returns to Work; Lakeside's headline clashes with the lofi room; "about 100M" vs "under 100M" words *(built locally, not live yet)*
+- [ ] Room: the music player and version switch cover text *(built locally, not live yet)*
+
+Phones, keyboard, loading and sharing:
+- [ ] Phones: the project title and "View project" button sit half faded all the time; keep them fully visible *(built locally, not live yet)*
+- [ ] The loader can't get stuck: show the text after a few seconds even if the 3D code hangs, let any key or tap skip it, and never cover the page when JavaScript is off *(built locally, not live yet)*
+- [ ] The browser's Back button closes a project page instead of leaving the site *(built locally, not live yet)*
+- [ ] Phones and small tablets get a section menu (there is none now, and Contact is 13 screens down) *(built locally, not live yet)*
+- [ ] "Next project" on a phone starts at the top of the next project *(built locally, not live yet)*
+- [ ] Portrait phones skip downloading the tree they can't see (about half of their download) *(built locally, not live yet)*
+- [ ] Load the code files in parallel instead of one after another *(built locally, not live yet)*
+- [ ] Bigger tap targets on phones, and Work fits above the iPhone toolbar *(built locally, not live yet)*
+- [ ] Screen readers hear "Samson Wan" instead of the scrambled letters; Work gets a real heading and its projects are in the page's HTML *(built locally, not live yet)*
+- [ ] Room: choosing "enter quietly" with the keyboard no longer starts the music *(built locally, not live yet)*
+- [ ] Room: a share picture and page tags; my name as the main heading *(built locally, not live yet)*
+- [ ] Structured data for search, a sitemap and robots.txt, and a "page not found" page *(built locally, not live yet)*
+- [ ] Tablets held upright use the phone layout (shape on top, text below), so shapes no longer sit behind the text *(built locally, not live yet)*
+- [ ] Daytime: more shade behind the About text and the small labels *(built locally, not live yet)*
+- [ ] New share picture for the atrium (the old one showed the ringed moon and the old building) *(built locally, not live yet)*
 
 ## Needs something from me
 
 - [x] Résumé PDF at `shared/samson-wan-resume.pdf` (phone number removed), linked from the atrium's Contact and the room's contact window and ★ links
 - [ ] Links or screenshots for NoCrastination and SkillTree, for the projects section
+- [ ] My own part in each class project and in Airmail/Lakeside, one line each, for the project pages
+- [ ] One line each on what NoCrastination and SkillTree are
+- [ ] Research status: what has been run so far, if anything
+- [ ] Check the honors wording: "Magna Cum Laude" is listed before the June 2027 graduation, and "Provost Honor(s)" is spelled two ways
+- [ ] Résumé: no GitHub or website link, no projects, a generic summary, a "Google Docs" skill line, and the 2025 JD role splits across two pages (I only have the PDF here, so this needs the source file)
 - [ ] Airmail: list the bugs I've hit, then do a bug-fix and phone-speed pass in the airmail folder
 
 ## Ideas

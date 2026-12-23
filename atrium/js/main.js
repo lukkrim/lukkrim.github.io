@@ -1,7 +1,7 @@
 // Wires the page to the scene: which section is on screen decides the
 // camera move and the particle shape; the HUD, callout and detail view
 // live here too.
-import { projects, sectionShapes } from './content.js';
+import { projects, sectionShapes, stacked } from './content.js';
 import { moonPhase } from './shapes.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -42,7 +42,7 @@ function scramble(el, text) {
 
 const phase = moonPhase();
 $('#moonName').textContent = phase.name;
-$('#moonLit').textContent = `${Math.round(phase.lit * 100)}% lit, drawn from tonight's real phase`;
+$('#moonLit').textContent = `${Math.round(phase.lit * 100)}% lit, tonight's real phase`;
 $('#footMoon').textContent = `tonight: ${phase.name.toLowerCase()}, ${Math.round(phase.lit * 100)}% lit`;
 
 /* --------------------------------------------------------------- clock -- */
@@ -56,6 +56,7 @@ setInterval(tickClock, 1000);
 /* ------------------------------------------------------------ project list -- */
 
 const list = $('#projectList');
+list.textContent = ''; // the plain list is for visitors without JavaScript
 let lastGroup = '';
 projects.forEach((p, i) => {
   if (p.group !== lastGroup) {
@@ -171,7 +172,6 @@ const navLinks = $$('.nav a[data-nav]');
 let current = '';
 let workIndex = -1;
 let detailIndex = -1;
-const hudCount = $('#hudCount');
 
 function setWorkIndex(i) {
   if (i === workIndex) return;
@@ -190,9 +190,10 @@ function apply(name) {
   if (name !== current) {
     current = name;
     document.body.dataset.active = name;
-    navLinks.forEach((a) => a.classList.toggle('on', a.dataset.nav === name));
-    const idx = sections.findIndex((s) => s.dataset.section === name);
-    hudCount.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(sections.length).padStart(2, '0')}`;
+    navLinks.forEach((a) => {
+      a.classList.toggle('on', a.dataset.nav === name);
+      if (a.dataset.nav === name) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
     if (stage && detailIndex < 0) stage.setPreset(name);
     showFocus(name);
   }
@@ -233,8 +234,11 @@ const fadeTargets = $$([
 function fadeEdges() {
   const top = $('.hud--top').offsetHeight + 4;
   const bottom = window.innerHeight - $('.hud--bottom').offsetHeight - 4;
-  const zone = Math.min(90, window.innerHeight * 0.1);
+  const full = Math.min(90, window.innerHeight * 0.1);
   const values = fadeTargets.map((el) => {
+    // on phones the labels sit right under the top bar, so they only fade in
+    // the last few pixels (with the usual zone they'd be half faded at rest)
+    const zone = stacked.matches && el.classList.contains('callout') ? 12 : full;
     const r = el.getBoundingClientRect();
     if (r.bottom < 0 || r.top > window.innerHeight) return 0;
     const c = r.top + Math.min(r.height, 60) / 2; // judge by the first line or so
@@ -265,7 +269,7 @@ const svgDot = $('#calloutLine circle');
 const callouts = { index: $('#moonCallout'), work: $('#workCallout') };
 function drawCallout() {
   const box = callouts[current];
-  if (!stage || !box || detailIndex >= 0 || window.innerWidth < 760) { svgLine.setAttribute('points', ''); svgDot.setAttribute('r', 0); return; }
+  if (!stage || !box || detailIndex >= 0 || stacked.matches) { svgLine.setAttribute('points', ''); svgDot.setAttribute('r', 0); return; }
   const anchor = current === 'work' ? projects[workIndex]?.anchor : sectionShapes.index.anchor;
   if (!anchor) return;
   const a = stage.project(anchor);
@@ -312,23 +316,28 @@ function fillDetail(i) {
   const frame = $('.shot__frame');
   frame.style.animation = 'none'; void frame.offsetWidth; frame.style.animation = '';
 }
-function openDetail(i) {
+// Opening a project from the page adds a history entry, so the browser's Back
+// button closes it again. how: 'push' (from the page), 'replace' (next or
+// previous project), 'none' (the address already says so).
+function openDetail(i, how = 'push') {
   if (detailIndex < 0) lastFocus = document.activeElement;
   detailIndex = i;
   fillDetail(i);
   detail.hidden = false;
+  detail.scrollTop = 0;
   document.body.classList.add('detail-open');
-  history.replaceState(null, '', `#work/${projects[i].id}`);
+  const url = `#work/${projects[i].id}`;
+  if (how === 'push') history.pushState({ project: true }, '', url);
+  else if (how === 'replace') history.replaceState(history.state, '', url);
   if (stage) { stage.setPreset('detail'); stage.setShape(projects[i].shape, projects[i].tint); }
   $('#dBack').focus({ preventScroll: true });
 }
-function closeDetail() {
+function hideDetail() {
   if (detailIndex < 0) return;
   const i = detailIndex;
   detailIndex = -1;
   detail.hidden = true;
   document.body.classList.remove('detail-open');
-  history.replaceState(null, '', '#work');
   // land on the project that was open, then let scrolling drive the shape again
   scrollToProject(i, true);
   if (stage) { stage.syncScroll(); stage.resumeScrub(); }
@@ -338,16 +347,40 @@ function closeDetail() {
   if (current === '') apply(name);
   if (lastFocus) lastFocus.focus({ preventScroll: true });
 }
+function closeDetail() {
+  if (detailIndex < 0) return;
+  if (history.state?.project) { history.back(); return; } // popstate hides it
+  hideDetail();
+  history.replaceState(null, '', '#work');
+}
+const projectInHash = () => {
+  const m = location.hash.match(/^#work\/(\w+)/);
+  return m ? projects.findIndex((p) => p.id === m[1]) : -1;
+};
+function showProject(i, how) {
+  scrollToProject(i, true);
+  onScroll();
+  setWorkIndex(i);
+  openDetail(i, how);
+}
+// Back, Forward, or a #work/<project> link while the page is open
+function followHash() {
+  if (!finished) return;
+  const i = projectInHash();
+  if (i >= 0) { if (i !== detailIndex) showProject(i, 'none'); } else hideDetail();
+}
+window.addEventListener('popstate', followHash);
+window.addEventListener('hashchange', followHash);
 $('#wOpen').addEventListener('click', () => openDetail(workIndex));
 $('#dBack').addEventListener('click', closeDetail);
 $('#dNext').addEventListener('click', () => {
   const n = (detailIndex + 1) % projects.length;
   workIndex = -1;
   setWorkIndex(n);
-  openDetail(n);
+  openDetail(n, 'replace');
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeDetail();
+  if (e.key === 'Escape' && !menu.open) closeDetail();
   if (detailIndex >= 0 && e.key === 'Tab') {
     const f = $$('a[href], button', detail).filter((el) => el.offsetParent);
     if (!f.length) return;
@@ -362,7 +395,7 @@ document.addEventListener('keydown', (e) => {
 // when one is open. Up/down keep scrolling the page as usual.
 let stepTarget = -1, stepAt = 0;
 document.addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (menu.open || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
   const k = e.key.toLowerCase();
   const dir = k === 'arrowright' || k === 'j' ? 1 : k === 'arrowleft' || k === 'k' ? -1 : 0;
   if (!dir || !finished) return;
@@ -372,7 +405,7 @@ document.addEventListener('keydown', (e) => {
     const i = (detailIndex + dir + n) % n;
     workIndex = -1;
     setWorkIndex(i);
-    openDetail(i);
+    openDetail(i, 'replace');
     return;
   }
   if (current !== 'work') return;
@@ -459,6 +492,17 @@ function applyCalm(on, save = false) {
 calmBtn.addEventListener('click', () => applyCalm(!calm, true));
 applyCalm(calm);
 
+/* ---------------------------------------------------------- phone menu -- */
+
+const menu = $('#menu');
+$('#menuBtn').addEventListener('click', () => {
+  $$('nav a', menu).forEach((a) => { if (a.getAttribute('href') === `#${current}`) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+  menu.showModal();
+});
+// a link closes the menu, then the page's own link handling makes the jump;
+// so does a tap outside the sheet
+menu.addEventListener('click', (e) => { if (e.target === menu || e.target.closest('a, #menuClose')) menu.close(); });
+
 /* ---------------------------------------------------------------- copy -- */
 
 const copyBtn = $('#copyEmail');
@@ -498,42 +542,57 @@ const loadTick = setInterval(() => {
 function finish() {
   if (finished) return;
   finished = true;
+  window.__started = true;
   target = 100;
+  if (!stageReady) document.body.classList.add('no-gl'); // text first; the scene joins when it's ready
+  computeStops();
+  onScroll();
+  fadeEdges();
+  const linked = projectInHash();
+  if (linked >= 0) showProject(linked, 'none');
   setTimeout(() => {
     clearInterval(loadTick);
     count.textContent = '100';
     bar.style.width = '100%';
     loader.classList.add('done');
     document.body.classList.add('ready');
-    if (stage) stage.startIntro(returning);
+    if (stageReady) stage.startIntro(returning);
     scramble($('.intro h1'), 'Samson Wan');
     scramble($('#moonName'), phase.name);
     store.set('atrium:seen', '1');
-  }, reduced || returning ? 0 : 450);
+  }, reduced || returning || !stageReady ? 0 : 300);
 }
-addEventListener('keydown', () => { if (!finished && stage) finish(); }, { once: false });
+addEventListener('keydown', finish);
+loader.addEventListener('pointerdown', finish);
 
 /* ---------------------------------------------------------------- boot -- */
 
-(async () => {
-  target = 35;
-  const fontWait = Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
+let stageReady = false;
+async function bringUpStage() {
   await loadStage();
-  target = 80;
-  if (stage) {
-    stage.onFrame = drawCallout;
-    stage.start();
-    await stage.firstFrame;
-  }
-  await fontWait;
-  await new Promise((r) => setTimeout(r, reduced || returning ? 0 : 500));
+  if (!stage) return;
+  stage.onFrame = drawCallout;
+  stage.start();
+  await stage.firstFrame;
+  stageReady = true;
+  if (!finished) return;
+  // the visitor is already reading: fade the scene in behind the text
+  document.body.classList.remove('no-gl');
   computeStops();
-  onScroll();
-  fadeEdges();
-  const m = location.hash.match(/^#work\/(\w+)/);
-  if (m) {
-    const i = projects.findIndex((p) => p.id === m[1]);
-    if (i >= 0) { scrollToProject(i, true); onScroll(); setWorkIndex(i); openDetail(i); }
-  }
+  stage.syncScroll();
+  if (detailIndex >= 0) { stage.setPreset('detail'); stage.setShape(projects[detailIndex].shape, projects[detailIndex].tint); } else stage.setPreset(current);
+  showFocus(current);
+  stage.startIntro(true);
+}
+
+(async () => {
+  target = 60;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const fonts = Promise.race([document.fonts.ready, wait(2500)]);
+  // the 3D scene is worth a short wait, but never the page
+  await Promise.race([bringUpStage(), wait(6000)]);
+  target = 90;
+  await fonts;
+  await wait(reduced || returning || !stageReady ? 0 : 250);
   finish();
 })();

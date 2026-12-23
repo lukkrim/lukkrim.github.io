@@ -1,3 +1,7 @@
+// Phones and upright tablets stack the page: the object on top, the text below it.
+// Keep this in step with the matching @media rule in atrium.css.
+export const stacked = matchMedia('(max-width: 760px), (max-width: 1000px) and (orientation: portrait)');
+
 // Projects shown in the Work index. `shape` is the particle form, `anchor`
 // is the point on that form the callout line points at (object space).
 export const projects = [
@@ -7,7 +11,7 @@ export const projects = [
     group: 'Side projects',
     tags: ['Side project', 'WebGL2'],
     line: 'A rope swing over a lake at night, in glowing dots.',
-    headline: 'A lofi room you can sit in.',
+    headline: 'Somewhere quiet to sit for a while.',
     body: 'A rope swing over a lake at night, drawn as glowing dots or ASCII on the GPU. Change the season, weather and time of day, add your own photos, and listen to music that is generated live.',
     stack: ['WebGL2', 'GLSL shaders', 'Web Audio'],
     status: 'Live',
@@ -25,15 +29,15 @@ export const projects = [
     tags: ['Side project', 'In progress'],
     line: 'Fold a letter into a plane and fly it on the real wind.',
     headline: 'One letter a day, carried by the real wind.',
-    body: 'A daily game: fold a letter into a paper plane and fly it to a friend’s city on live wind data, one flight a day, over real terrain. It is an early build, so expect a few bugs.',
-    stack: ['three.js', 'Live wind data', 'Blender'],
+    body: 'A daily game: fold a letter into a paper plane and fly it to a friend’s city one flight a day. The wind is the real wind over that spot today, and the land below is built in the browser from free map data. It is an early build, so expect a few bugs.',
+    stack: ['three.js', 'Open-Meteo wind data', 'OpenStreetMap', 'Blender'],
     status: 'Early build',
     live: 'https://lukkrim.github.io/airmail/',
     code: 'https://github.com/lukkrim/airmail',
     img: 'shared/projects/airmail.jpg',
     shape: 'airmail',
     tint: [1.0, 0.92, 0.8],
-    anchor: [1.1, 0.75, 0.55],
+    anchor: [1.7, 0.5, 1.09],
   },
   {
     id: 'genre',
@@ -44,7 +48,7 @@ export const projects = [
     line: '33,000 songs, six genres, 21 years.',
     headline: 'Listen first, then see what the data says.',
     body: 'An interactive story about ~33,000 songs across six genres and 21 years. Listen to previews, guess the genre, then see what the audio data says. Built with three classmates.',
-    stack: ['Interactive story', 'Audio features', 'Team of four'],
+    stack: ['D3', 'Spotify playlist dataset'],
     status: 'Live',
     live: 'https://lukkrim.github.io/DSC106-FinalProject/',
     code: 'https://github.com/lukkrim/DSC106-FinalProject',
@@ -61,15 +65,15 @@ export const projects = [
     tags: ['Data viz', 'Map'],
     line: '25 years of satellite fire detections.',
     headline: 'Twenty-five fire seasons on one map.',
-    body: 'Satellite fire detections across California’s fire seasons, 2000 to 2025, on one map. Filter by fire intensity and by day or night.',
-    stack: ['Map', 'Satellite data', 'Filters'],
+    body: 'Satellite fire detections across California’s fire seasons, 2001 to 2025, on one map. Filter by fire intensity, by date, and by day or night.',
+    stack: ['D3', 'TopoJSON', 'NASA MODIS Terra fire data'],
     status: 'Live',
     live: 'https://lukkrim.github.io/DSC106-Project3/',
     code: 'https://github.com/lukkrim/DSC106-Project3',
     img: 'shared/projects/fires.jpg',
     shape: 'fires',
-    tint: [1.0, 0.56, 0.26],
-    anchor: [0.45, 1.6, 0],
+    tint: [1.0, 0.36, 0.09],
+    anchor: [0.36, 1.45, 0.15],
   },
   {
     id: 'bikewatching',
@@ -79,7 +83,7 @@ export const projects = [
     line: 'Boston’s bike-share traffic by time of day.',
     headline: 'Where Boston’s bikes come and go.',
     body: 'Boston’s bike-share stations on a map, colored by whether more riders leave or arrive. A slider filters the traffic by time of day.',
-    stack: ['Map', 'Time slider', 'Bike-share data'],
+    stack: ['Mapbox GL JS', 'D3'],
     status: 'Live',
     live: 'https://lukkrim.github.io/bikewatching/',
     code: 'https://github.com/lukkrim/bikewatching',
@@ -92,7 +96,7 @@ export const projects = [
 
 // Section → particle form, tint and callout anchor.
 export const sectionShapes = {
-  index: { shape: 'moon', tint: [0.86, 0.91, 1.0], anchor: [1.05, 1.0, 0.4] },
+  index: { shape: 'moon', tint: [0.86, 0.91, 1.0], anchor: [0.95, 0.94, 0.15] },
   research: { shape: 'net', tint: [0.72, 0.84, 1.0] },
   about: { shape: 'globe', tint: [0.7, 0.9, 1.0] },
   experience: { shape: 'stack', tint: [0.9, 0.92, 1.0] },

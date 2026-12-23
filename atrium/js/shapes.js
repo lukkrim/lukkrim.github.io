@@ -140,34 +140,46 @@ function moon(count, phase) {
   if (ang < minAng) ang = minAng;
   if (ang > TAU - minAng) ang = TAU - minAng;
   const L = [Math.sin(ang), 0.12, -Math.cos(ang)];
+  // The side of the moon we always see: the dark seas, as [x, y, radius] on
+  // the disc, plus a scatter of small craters and bright, rayed Tycho.
+  const seas = [
+    [-0.28, 0.5, 0.3], [0.24, 0.46, 0.19], [0.4, 0.16, 0.24], [0.77, 0.3, 0.11], [-0.66, 0.2, 0.3], [-0.52, -0.1, 0.24],
+    [-0.62, -0.4, 0.12], [-0.22, -0.32, 0.2], [0.72, -0.08, 0.15], [0.52, -0.26, 0.1], [0.02, 0.86, 0.12],
+  ].map(([x, y, a]) => [[x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y))], a]);
+  const tycho = [-0.12, -0.68, 0.723];
   const craters = [];
   const cr = mulberry32(42);
-  for (let i = 0; i < 16; i++) craters.push([unit(cr), 0.12 + cr() * 0.28]);
-  const R = 1.25;
+  for (let i = 0; i < 26; i++) craters.push([unit(cr), 0.05 + cr() * cr() * 0.16]);
+  const R = 1.35;
+  const between = (n, c) => Math.acos(Math.min(1, n[0] * c[0] + n[1] * c[1] + n[2] * c[2]));
   const surface = (r) => {
     for (;;) {
       const n = unit(r);
       // only the side facing us: the cloud is see-through, so the far side
       // would fill in the crescent
-      if (n[2] < -0.15) continue;
+      if (n[2] < -0.1) continue;
       const d = n[0] * L[0] + n[1] * L[1] + n[2] * L[2];
       let keep = d > 0 ? 0.35 + 0.65 * Math.min(1, d * 3) : 0.035;
+      // a shell of points piles up at its edge; thin it there so the disc is even
+      keep *= 0.3 + 0.5 * Math.max(0, n[2]);
+      const wob = 0.05 * Math.sin(n[0] * 11 + n[1] * 7) + 0.04 * Math.sin(n[1] * 17 - n[0] * 5);
+      let sea = 0;
+      for (const [c, a] of seas) sea = Math.max(sea, 1 - Math.min(1, Math.max(0, (between(n, c) + wob - a * 0.8) / (a * 0.4))));
+      keep *= 1 - 0.86 * sea;
       for (const [c, a] of craters) {
-        const dot = n[0] * c[0] + n[1] * c[1] + n[2] * c[2];
-        const ang2 = Math.acos(Math.min(1, dot));
-        if (ang2 < a) keep *= ang2 > a * 0.78 ? 1.4 : 0.55; // bright rim, darker floor
+        const g = between(n, c);
+        if (g < a) keep *= g > a * 0.72 ? 1.7 : 0.3; // bright rim, dark floor
       }
+      const ty = between(n, tycho);
+      if (ty < 0.07) keep *= 1.8;
+      else if (ty < 0.75 && Math.sin(Math.atan2(n[1] - tycho[1], n[0] - tycho[0]) * 9) > 0.8) keep *= 1.35;
       if (r() < keep) {
-        const rad = R * (1 + gauss(r) * 0.012);
+        const rad = R * (1 + gauss(r) * 0.006);
         return [n[0] * rad, n[1] * rad, n[2] * rad];
       }
     }
   };
-  const ring = (r) => {
-    const a = r() * TAU, rad = 1.75 + Math.pow(r(), 2) * 0.55;
-    return rotate([Math.cos(a) * rad, gauss(r) * 0.025, Math.sin(a) * rad], 0.32, 0, 0.22);
-  };
-  return build(count, 11, weighted([[0.86, surface], [0.14, ring]]));
+  return build(count, 11, surface);
 }
 
 /* ------------------------------------------------------ lakeside swing -- */
@@ -204,7 +216,10 @@ function lakeside(count) {
     [0.33, (r) => {
       const k = 1 + Math.floor(Math.pow(r(), 1.4) * 7);
       const rad = k * 0.34 + gauss(r) * 0.018, a = r() * TAU;
-      return [Math.cos(a) * rad * 1.25, -1.6 + gauss(r) * 0.01, Math.sin(a) * rad * 0.9 + 0.3];
+      // tipped toward the viewer: from the pool's low camera flat rings would
+      // collapse into one bright bar
+      const z = Math.sin(a) * rad * 0.9;
+      return [Math.cos(a) * rad * 1.25, -1.6 - z * 0.41 + gauss(r) * 0.01, z * 0.91 + 0.3];
     }],
   ];
   return build(count, 21, weighted(parts), (p) => [p[0] * 0.85, (p[1] - 0.1) * 0.85, p[2] * 0.85]);
@@ -223,18 +238,19 @@ function airmail(count) {
     for (let i = 0; i < 3; i++) { if ((x -= areas[i]) <= 0) return onTri(r, ...tris[i]); }
     return onTri(r, ...tris[0]);
   };
+  // turned so the wings face the viewer and it reads as a folded plane
+  const pose = (p) => { const q = rotate([p[0] + 0.7, p[1], p[2]], -0.7, -0.5, 0.2); return [q[0] * 0.95 - 0.25, q[1] * 0.95 + 0.1, q[2] * 0.95]; };
+  // air slipping off the wing tips and the tail, trailing level behind it
+  const from = [WL, lerp3(WL, T, 0.55), K, lerp3(WR, T, 0.55), WR].map(pose);
   const wind = (r) => {
-    const y0 = (r() - 0.5) * 1.1, z0 = (r() - 0.5) * 2.4, ph = r() * TAU;
-    const lane = Math.floor(r() * 9);
-    const yL = -0.6 + lane * 0.15 + y0 * 0.1, zL = -1.4 + lane * 0.35 + z0 * 0.05;
-    const t = Math.pow(r(), 1.3), x = -1.45 - t * 3.4;
-    return [x, yL + 0.14 * Math.sin(x * 1.8 + lane), zL + gauss(r) * 0.01 + ph * 0];
+    const k = Math.floor(r() * from.length), [x0, y0, z0] = from[k];
+    const t = Math.pow(r(), 1.5), len = k % 2 ? 1.5 : 2.4;
+    const x = x0 - 0.12 - t * len;
+    const j = 0.006 + t * 0.03;
+    return [x, y0 - 0.1 * t + 0.09 * t * Math.sin(t * 7 + k * 1.4) + gauss(r) * j, z0 * (1 - 0.3 * t) + gauss(r) * j];
   };
-  return build(
-    count, 31,
-    weighted([[0.5, faces], [0.2, (r) => { const e = edges[Math.floor(r() * edges.length)]; return onSegment(r, e[0], e[1], 0.012); }], [0.3, wind]]),
-    (p) => { const q = rotate([p[0] + 0.7, p[1], p[2]], 0.35, -0.45, 0.14); return [q[0] * 0.9 - 0.45, q[1] * 0.9 + 0.1, q[2] * 0.9]; },
-  );
+  const plane = weighted([[0.68, faces], [0.32, (r) => { const e = edges[Math.floor(r() * edges.length)]; return onSegment(r, e[0], e[1], 0.012); }]]);
+  return build(count, 31, weighted([[0.82, (r) => pose(plane(r))], [0.18, wind]]));
 }
 
 /* ---------------------------------------- genre: record + equalizer ring -- */
@@ -261,12 +277,27 @@ function genre(count) {
 /* ------------------------------------------------ fires: flame over a map -- */
 
 function fires(count) {
+  // separate tongues: [x, z, height, width, lean, sway phase, share]
+  const tongues = [
+    [0.05, 0, 3.1, 0.72, 0.42, 0.4, 0.46], [-0.72, 0.1, 1.9, 0.4, -0.3, 2.1, 0.17],
+    [0.76, 0.05, 2.25, 0.42, 0.3, 4.0, 0.2], [0.05, 0.4, 1.35, 0.42, -0.16, 5.2, 0.17],
+  ];
   const flame = (r) => {
-    const h = Math.pow(r(), 0.85), th = r() * TAU;
-    let R = 0.95 * Math.pow(1 - h, 0.75) * (0.55 + 0.45 * Math.sin(Math.min(1, h * 1.6) * Math.PI * 0.5 + 0.6));
-    R *= 1 + 0.4 * Math.sin(3 * th + h * 7) * h;
-    const rad = R * Math.sqrt(r());
-    return [Math.cos(th) * rad + 0.3 * h * h, -1.1 + h * 3.2, Math.sin(th) * rad];
+    let x = r(), k = 0;
+    while (k < tongues.length - 1 && (x -= tongues[k][6]) > 0) k++;
+    const [bx, bz, H, W, lean, ph] = tongues[k];
+    // a teardrop: widest a fifth of the way up, drawn out to a point. Heights
+    // are picked by how much flame there is at that level, so the tip stays
+    // faint and the body is full.
+    for (;;) {
+      const h = r();
+      const w = Math.pow(h + 0.04, 0.32) * Math.pow(1 - h, 0.95) * 1.62;
+      if (r() > Math.pow(w, 1.4)) continue;
+      // mostly on the skin of the flame, so each tongue keeps an outline
+      const th = r() * TAU, rad = W * w * (r() < 0.62 ? 0.93 + 0.07 * r() : Math.sqrt(r())) * (1 + 0.16 * Math.sin(3 * th + h * 6 + ph));
+      const bend = lean * h * h + 0.13 * Math.sin(h * 5.5 + ph) * h;
+      return [bx * (1 - 0.25 * h) + bend + Math.cos(th) * rad, -1.2 + h * H, bz + Math.sin(th) * rad];
+    }
   };
   const embers = (r) => [gauss(r) * 0.55 + 0.2, 0.9 + r() * 2.4, gauss(r) * 0.45];
   const contours = (r) => {
@@ -274,7 +305,7 @@ function fires(count) {
     const rad = k * 0.3 * (1 + 0.18 * Math.sin(a * 3 + k) + 0.08 * Math.sin(a * 7 - k * 2));
     return [Math.cos(a) * rad * 1.2, -1.25 + gauss(r) * 0.008, Math.sin(a) * rad * 0.8];
   };
-  return build(count, 51, weighted([[0.62, flame], [0.12, embers], [0.26, contours]]), (p) => rotate(p, 0.12, 0, 0));
+  return build(count, 51, weighted([[0.74, flame], [0.06, embers], [0.2, contours]]), (p) => rotate(p, 0.12, 0, 0));
 }
 
 /* ------------------------------------------------------- bike watching -- */

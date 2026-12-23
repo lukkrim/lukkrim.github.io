@@ -9,15 +9,18 @@ import * as THREE from 'three';
 import { initDaylight, onSky } from '../../shared/daylight.js';
 
 // Looks anchored at sun elevations (degrees); in between, they blend.
+// horizon, zenith and land colour the view out of the windows; bake brightens
+// the sky's share of the baked light, so midday reads as day; mist is how much
+// lies on the pool.
 const LOOKS = [
-  { elev: -18, sky: [0.88, 1.04, 1.36], shaft: [0.55, 0.68, 0.95], shaftK: 0.42, hemiSky: 0x4a5a80, hemiGround: 0x120f0a, hemiK: 1.1, sun: 0xb9c8ff, sunK: 1400, fill: 0x8fa4d6, fillK: 0.35, lamps: 1, bg: 0x0a0e16, fog: 0x141b28, exposure: 1.18 },
-  { elev: -6, sky: [0.63, 0.68, 1.53], shaft: [0.5, 0.52, 1.0], shaftK: 0.45, hemiSky: 0x4b4f8f, hemiGround: 0x140f14, hemiK: 1.3, sun: 0x9a94ff, sunK: 1300, fill: 0x8f8fe0, fillK: 0.4, lamps: 1, bg: 0x0e1022, fog: 0x1a1d34, exposure: 1.08 },
-  { elev: 3, sky: [2.2, 1.36, 0.84], shaft: [1.0, 0.72, 0.45], shaftK: 0.55, hemiSky: 0x8a6a5a, hemiGround: 0x1c120c, hemiK: 1.6, sun: 0xffb37a, sunK: 2200, fill: 0xffb38a, fillK: 0.42, lamps: 0.7, bg: 0x1e1612, fog: 0x30241c, exposure: 1.1 },
-  { elev: 20, sky: [2.4, 2.6, 2.8], shaft: [0.92, 0.96, 1.0], shaftK: 0.5, hemiSky: 0x9fb0c8, hemiGround: 0x2a241c, hemiK: 2.6, sun: 0xfff4e6, sunK: 3200, fill: 0xdfe8ff, fillK: 0.45, lamps: 0.35, bg: 0x2a2f38, fog: 0x3b424e, exposure: 1.15 },
+  { elev: -18, sky: [0.88, 1.04, 1.36], shaft: [0.55, 0.68, 0.95], shaftK: 0.42, hemiSky: 0x4a5a80, hemiGround: 0x120f0a, hemiK: 1.1, sun: 0xb9c8ff, sunK: 1400, fill: 0x8fa4d6, fillK: 0.35, lamps: 1, bg: 0x0a0e16, fog: 0x141b28, exposure: 1.18, bake: 1, mist: 0.34, horizon: [0.05, 0.075, 0.135], zenith: [0.006, 0.01, 0.022], land: [0.003, 0.004, 0.007] },
+  { elev: -6, sky: [0.63, 0.68, 1.53], shaft: [0.5, 0.52, 1.0], shaftK: 0.45, hemiSky: 0x4b4f8f, hemiGround: 0x140f14, hemiK: 1.3, sun: 0x9a94ff, sunK: 1300, fill: 0x8f8fe0, fillK: 0.4, lamps: 1, bg: 0x0e1022, fog: 0x1a1d34, exposure: 1.08, bake: 1, mist: 0.3, horizon: [0.12, 0.1, 0.24], zenith: [0.012, 0.014, 0.05], land: [0.004, 0.004, 0.01] },
+  { elev: 3, sky: [2.2, 1.36, 0.84], shaft: [1.0, 0.72, 0.45], shaftK: 0.55, hemiSky: 0x8a6a5a, hemiGround: 0x1c120c, hemiK: 1.6, sun: 0xffb37a, sunK: 2200, fill: 0xffb38a, fillK: 0.42, lamps: 0.7, bg: 0x1e1612, fog: 0x30241c, exposure: 1.1, bake: 1.1, mist: 0.12, horizon: [0.62, 0.26, 0.09], zenith: [0.08, 0.075, 0.12], land: [0.016, 0.009, 0.007] },
+  { elev: 20, sky: [2.4, 2.6, 2.8], shaft: [0.92, 0.96, 1.0], shaftK: 0.5, hemiSky: 0x9fb0c8, hemiGround: 0x2a241c, hemiK: 2.6, sun: 0xfff4e6, sunK: 3200, fill: 0xdfe8ff, fillK: 0.45, lamps: 0.35, bg: 0x2a2f38, fog: 0x3b424e, exposure: 1.15, bake: 1.6, mist: 0, horizon: [0.42, 0.52, 0.62], zenith: [0.1, 0.2, 0.38], land: [0.035, 0.045, 0.03] },
 ];
 
-const COLOR_KEYS = ['shaft', 'hemiSky', 'hemiGround', 'sun', 'fill', 'bg', 'fog', 'sky'];
-const NUM_KEYS = ['shaftK', 'hemiK', 'sunK', 'fillK', 'lamps', 'exposure'];
+const COLOR_KEYS = ['shaft', 'hemiSky', 'hemiGround', 'sun', 'fill', 'bg', 'fog', 'sky', 'horizon', 'zenith', 'land'];
+const NUM_KEYS = ['shaftK', 'hemiK', 'sunK', 'fillK', 'lamps', 'exposure', 'bake', 'mist'];
 
 function toState(look) {
   const s = {};
@@ -79,12 +82,23 @@ export function createSky(atrium, scene, renderer, { onLabel } = {}) {
   let target = lookAt(-30);
   const now = lookAt(-30);
   let first = true;
+  const overcast = new THREE.Color(), mistColor = new THREE.Color();
 
   function retarget() {
     target = lookAt(sky.elev);
     const c = weather.cloud;
     target.sky.multiplyScalar(1 - 0.5 * c);
     target.shaftK *= 1 - 0.4 * c;
+    // Cloud takes the colour out of the light as well as some of its
+    // strength: a wet sunset is grey, not orange.
+    for (const key of ['sky', 'shaft', 'hemiSky', 'sun', 'fill', 'bg', 'fog', 'horizon', 'zenith']) {
+      const col = target[key];
+      const grey = col.r * 0.3 + col.g * 0.5 + col.b * 0.2;
+      col.lerp(overcast.setRGB(grey * 0.92, grey * 1.0, grey * 1.12), 0.65 * c);
+    }
+    target.fillK *= 1 - 0.3 * c;
+    target.sunK *= 1 - 0.35 * c;
+    target.mist += (0.6 - target.mist) * weather.rain; // rain on the pool raises mist at any hour
     atrium.setRain(weather.rain);
     if (onLabel) onLabel(words(sky, weather));
     if (first) { Object.assign(now, lookAt(sky.elev)); first = false; }
@@ -122,20 +136,24 @@ export function createSky(atrium, scene, renderer, { onLabel } = {}) {
       // skylight colour (dimmer behind the closed glass), the lamps warm
       const g = atrium.bakedGain;
       atrium.baked.uSky.value.copy(now.fill).lerp(now.shaft, 0.4)
-        .multiplyScalar(g.sky * (now.fillK / 0.35) * (0.7 + 0.3 * glass) * intro * (1 - 0.35 * weather.cloud));
+        .multiplyScalar(g.sky * now.bake * (now.fillK / 0.35) * (0.7 + 0.3 * glass) * intro * (1 - 0.35 * weather.cloud));
       atrium.baked.uLamps.value.setRGB(1.0, 0.6, 0.3).multiplyScalar(g.lamps * now.lamps);
     }
     L.rain.color.copy(now.shaft).lerp(new THREE.Color(0.7, 0.78, 0.95), 0.5);
     atrium.sky.material.color.copy(now.sky);
-    if (atrium.landscape) atrium.landscape.update(now.sky, now.bg, now.lamps, performance.now() / 1000);
+    if (atrium.landscape) atrium.landscape.update(now.horizon, now.zenith, now.land, now.lamps, atrium.animTime ?? 0);
     atrium.shaft.uColor.value.copy(now.shaft);
     atrium.shaft.uStrength.value = now.shaftK * intro * glass;
-    if (atrium.glassPane) atrium.glassPane.emissive.copy(now.sky).multiplyScalar(0.05);
+    if (atrium.setMist) atrium.setMist(mistColor.copy(now.fog).lerp(now.shaft, 0.3), now.mist * intro);
+    if (atrium.glassPane) atrium.glassPane.emissive.copy(now.sky).multiplyScalar(0.14);
     if (atrium.water) atrium.water.uRainColor.value.copy(now.shaft);
     scene.background.copy(now.bg);
     scene.fog.color.copy(now.fog);
     renderer.toneMappingExposure = now.exposure;
   }
 
-  return { update };
+  // has the light finished easing to its target?
+  const settled = () => Math.abs(target.exposure - now.exposure) + Math.abs(target.fillK - now.fillK) + Math.abs(target.sky.r - now.sky.r) < 0.004;
+
+  return { update, settled };
 }

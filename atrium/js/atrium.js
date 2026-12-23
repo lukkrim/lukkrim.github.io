@@ -20,8 +20,9 @@ const BAKED = {
   tree: new URL('../assets/atrium-tree.glb', import.meta.url).href,
   leaves: new URL('../assets/atrium-tree-leaves.json', import.meta.url).href,
 };
-function bakedMaterial(albedoMap, lightmap, scale) {
+function bakedMaterial(albedoMap, floorMap, lightmap, scale) {
   const uniforms = {
+    uFloorMap: { value: floorMap },
     uLightmap: { value: lightmap },
     uScale: { value: new THREE.Vector3(scale.R, scale.G, scale.B) },
     uSky: { value: new THREE.Color(1, 1, 1) },
@@ -33,13 +34,17 @@ function bakedMaterial(albedoMap, lightmap, scale) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 aLm;\nvarying vec2 vLm;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvLm = aLm;');
+      .replace('#include <common>', '#include <common>\nattribute vec2 aLm;\nvarying vec2 vLm;\nvarying float vUp;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvLm = aLm;\nvUp = normal.y;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D uLightmap;
+        uniform sampler2D uLightmap, uFloorMap;
         uniform vec3 uScale, uSky, uLamps, uPlinth, uAmbient;
-        varying vec2 vLm;`)
+        varying vec2 vLm;
+        varying float vUp;`)
+      .replace('#include <map_fragment>', `
+        // ground-facing concrete has no tie holes
+        diffuseColor *= vUp > 0.7 ? texture2D(uFloorMap, vMapUv) : texture2D(map, vMapUv);`)
       .replace('vec3 outgoingLight = reflectedLight.indirectDiffuse;', `
         vec3 lm = texture2D(uLightmap, vLm).rgb;
         lm = lm * lm * uScale;
@@ -89,7 +94,9 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 
 /* --------------------------------------------------------- concrete map -- */
 
-function concreteTexture() {
+// holes: the round tie holes left by the formwork. Walls have them; floors are
+// poured flat, so the ground uses the same concrete without them.
+function concreteTexture(holes = true) {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
   const g = c.getContext('2d');
@@ -116,7 +123,7 @@ function concreteTexture() {
   for (let y = 0; y <= 512; y += 128) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
   for (let x = 0; x <= 512; x += 256) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke(); }
   g.fillStyle = 'rgba(25,25,24,0.55)';
-  for (let y = 64; y < 512; y += 128) for (let x = 64; x < 512; x += 128) { g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill(); }
+  if (holes) for (let y = 64; y < 512; y += 128) for (let x = 64; x < 512; x += 128) { g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill(); }
   // drip streaks
   for (let i = 0; i < 60; i++) {
     const x = r() * 512, y = r() * 512, h = 40 + r() * 160;
@@ -276,6 +283,39 @@ const hazeFrag = /* glsl */ `
     float along = smoothstep(0.0, 0.45, vUv.y) * (0.35 + 0.65 * vUv.y) * smoothstep(1.0, 0.85, vUv.y);
     float streak = 0.7 + 0.3 * sin(vUv.x * 17.0 + uTime * 0.05) * sin(vUv.x * 41.0 - uTime * 0.03 + vUv.y * 3.0);
     gl_FragColor = vec4(uColor * face * across * along * streak * uStrength, 1.0);
+  }
+`;
+
+// Mist lying on the water: a few upright sheets, one behind the other, each a
+// slice through the same slow drifting noise. Thick at the waterline, gone by
+// knee height, thinned out toward the ends so no sheet shows an edge.
+const mistVert = /* glsl */ `
+  varying vec2 vUv; varying vec3 vW;
+  void main() {
+    vUv = uv;
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vW = w.xyz;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }
+`;
+const mistFrag = /* glsl */ `
+  uniform float uTime, uStrength;
+  uniform vec3 uColor;
+  varying vec2 vUv; varying vec3 vW;
+  float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+  float n(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  void main() {
+    vec2 p = vec2(vW.x * 0.8 + uTime * 0.07 + vW.z * 1.7, vW.y * 1.9 - uTime * 0.03 + vW.z * 0.9);
+    float wisp = n(p) * 0.6 + n(p * 2.3 + 7.0) * 0.28 + n(p * 4.9 - 3.0) * 0.12;
+    // the top of the bank rolls: higher where the noise is thick
+    float top = 0.4 + 0.6 * n(vec2(vW.x * 0.6 - uTime * 0.05, vW.z * 2.0));
+    float rise = smoothstep(0.0, 0.42, vUv.y) * pow(max(0.0, 1.0 - vUv.y / top), 1.2) * 2.2; // soft at the water too, or each sheet draws a line
+    float ends = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
+    gl_FragColor = vec4(uColor, smoothstep(0.25, 0.85, wisp) * rise * ends * uStrength);
   }
 `;
 
@@ -530,13 +570,15 @@ function buildLandscape(scene, lite) {
 
   const dark = new THREE.Color(), hor = new THREE.Color();
   return {
-    // sky: the live sky colour (skylight), bg: the night/day backdrop colour, lamps: 0 by day, 1 at night
-    update(sky, bg, lamps, t) {
+    // horizon and top: the sky's colours out there; land: the nearest trees.
+    // Hills fade from the land's colour toward the horizon with distance, but
+    // stop short of it, so every ridge stays a little darker than the sky.
+    update(horizon, top, land, lamps, t) {
       swayTime.value = t;
-      hor.copy(sky).multiplyScalar(0.075); // the haze at the horizon: the sky's colour, dimmed
-      dark.copy(bg).multiplyScalar(0.55);
-      skyU.uHorizon.value.copy(hor).multiplyScalar(1.25);
-      skyU.uTop.value.copy(bg);
+      hor.copy(horizon).multiplyScalar(0.72);
+      dark.copy(land);
+      skyU.uHorizon.value.copy(horizon);
+      skyU.uTop.value.copy(top);
       for (const { mat, haze } of layers) mat.color.copy(dark).lerp(hor, haze);
       homeMat.opacity = 0.9 * Math.max(0, lamps - 0.4) / 0.6;
     },
@@ -547,14 +589,15 @@ function buildLandscape(scene, lite) {
 
 export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   const tex = concreteTexture();
+  const floorTex = concreteTexture(false);
   const glow = glowTexture();
   const mats = new Map();
   // Lambert, not Standard: the concrete is rough enough that the two look
   // the same, and with ten lights Lambert is about a third cheaper per frame.
-  const concrete = (rx, ry, tint = 0x8a8782) => {
-    const key = `${rx}|${ry}|${tint}`;
+  const concrete = (rx, ry, tint = 0x8a8782, floor = false) => {
+    const key = `${rx}|${ry}|${tint}|${floor}`;
     if (!mats.has(key)) {
-      const t = tex.clone();
+      const t = (floor ? floorTex : tex).clone();
       t.needsUpdate = true;
       t.repeat.set(rx, ry);
       mats.set(key, new THREE.MeshLambertMaterial({ map: t, color: tint }));
@@ -597,7 +640,14 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     let reflectEvery = 1, reflectFrame = 0;
     const renderReflection = water.onBeforeRender;
     water.onBeforeRender = function (...args) {
-      if (reflectFrame++ % reflectEvery === 0) renderReflection.apply(this, args);
+      if (reflectFrame++ % reflectEvery !== 0) return;
+      // The stage shifts the picture sideways to leave room for text. The
+      // mirrored camera sees the scene flipped left to right, so its shift
+      // has to flip too, or part of the pool falls outside the reflection.
+      const e = args[2].projectionMatrix.elements;
+      e[8] *= -1;
+      renderReflection.apply(this, args);
+      e[8] *= -1;
     };
     group.setReflectEvery = (n) => { reflectEvery = n; };
     window.addEventListener('resize', () => {
@@ -615,7 +665,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   // pool floor under the water so the edges read
   box(poolW, 0.4, poolD, 0, -0.45, 0, concrete(3, 1, 0x3a3936));
   // decks around the pool
-  const deckMat = concrete(6, 6, 0x6e6b66);
+  const deckMat = concrete(6, 6, 0x6e6b66, true);
   box(7, 0.36, 30, -(poolW / 2 + 3.5), 0, 2, deckMat); // left
   box(7, 0.36, 30, poolW / 2 + 3.5, 0, 2, deckMat); // right
   box(poolW, 0.36, 6, 0, 0, -(poolD / 2 + 3), deckMat); // back
@@ -631,6 +681,13 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     box(w, t, poolD, -(poolW / 2 + w / 2 - over), y, 0, cope);
     box(w, t, poolD, poolW / 2 + w / 2 - over, y, 0, cope);
   }
+  // a plain concrete bench on the far deck: something everyone knows the size of
+  {
+    const x = 4.85, z = -5.0, leg = concrete(1, 1, 0x8a867f, true);
+    box(0.14, 0.36, 0.4, x - 0.75, 0.36, z, leg);
+    box(0.14, 0.36, 0.4, x + 0.75, 0.36, z, leg);
+    box(2.1, 0.1, 0.48, x, 0.59, z, concrete(1, 1, 0x97938b, true));
+  }
   // steps down into the water, front left
   for (let i = 0; i < 3; i++) box(2.4, 0.12, 0.55, -3.2, 0.12 - i * 0.12, poolD / 2 - 0.3 - i * 0.55, concrete(1, 1, 0x77746e));
 
@@ -638,7 +695,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
      walls, planted on top, with small warm lights set into the risers. They
      rise into the bottom corners of the frame, so the eye has a near layer
      and a familiar size (a step) to measure the courtyard by. */
-  const stepMat = concrete(2, 1, 0x7a7771);
+  const stepMat = concrete(2, 1, 0x7a7771, true);
   const riserLights = [];
   const terrace = (side, steps, x0, z0, z1) => {
     const wallX = side * 10.9;
@@ -985,6 +1042,9 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
       m.makeBasis(X.multiplyScalar(s), Y.multiplyScalar(s), Z.multiplyScalar(s)).setPosition(tip);
       leaves.setMatrixAt(k, m);
       col.setHSL(0.25 + lr() * 0.07, 0.36 + lr() * 0.2, 0.15 + lr() * 0.1 + (1 - age) * 0.05);
+      // phones keep the live lamps, which shine up through the ledge: cool the
+      // leaves up there so that light doesn't turn them yellow
+      if (lite && pl.high) { col.r *= 0.4; col.g *= 0.7; }
       leaves.setColorAt(k, col);
       stalks.setColorAt(k, col.offsetHSL(0, -0.05, -0.03));
       plantAttr[k * 2] = pl.y;
@@ -1092,7 +1152,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   /* The tree in the back-left planter, grown in Blender (blender/
      build_atrium.py): a bark mesh, and its leaves placed where Blender put
      them but drawn here with the same swaying leaf as the other plants. */
-  Promise.all([
+  const loadTree = () => Promise.all([
     new GLTFLoader().loadAsync(BAKED.tree),
     fetch(BAKED.leaves).then((r) => r.json()),
   ]).then(([gltf, data]) => {
@@ -1123,6 +1183,14 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     treeLeaves.castShadow = treeLeaves.receiveShadow = !lite;
     scene.add(treeLeaves);
   }).catch((err) => console.warn('tree unavailable', err));
+  // An upright phone never has the tree in view, and it is about half of what
+  // the page downloads there, so it waits until the screen is wide enough.
+  const treeInView = () => !lite || window.innerWidth >= 700;
+  if (treeInView()) loadTree();
+  else {
+    const onTurn = () => { if (treeInView()) { window.removeEventListener('resize', onTurn); loadTree(); } };
+    window.addEventListener('resize', onTurn);
+  }
 
   /* the plinth under the object, with a projector lens set into its top.
      A faint beam rises from the lens into the shape and brightens while a
@@ -1161,14 +1229,23 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   let projTarget = 0, projNow = 0;
   group.setProjector = (v) => { projTarget = v; };
 
+  // time for everything that only drifts (dust, light shafts, plants): it
+  // stands still in "less motion"
+  let drift = true, animT = 0, moteLast = 0;
   const prevUpdate = group.update;
   group.update = (t) => {
     prevUpdate(t);
-    shaftMat.uniforms.uTime.value = t;
+    const dt = Math.min(0.05, Math.max(0, t - moteLast));
+    moteLast = t;
+    if (!drift) return;
+    animT += dt;
+    group.animTime = animT;
+    shaftMat.uniforms.uTime.value = animT;
     const arr = moteGeo.attributes.position.array;
+    const f = dt * 60; // the same speed on every screen
     for (let i = 0; i < motes; i++) {
-      arr[i * 3 + 1] -= 0.0025 + (i % 7) * 0.0004;
-      arr[i * 3] += Math.sin(t * 0.3 + i) * 0.0008;
+      arr[i * 3 + 1] -= (0.0025 + (i % 7) * 0.0004) * f;
+      arr[i * 3] += Math.sin(animT * 0.3 + i) * 0.0008 * f;
       if (arr[i * 3 + 1] < 0) arr[i * 3 + 1] = roofY;
     }
     moteGeo.attributes.position.needsUpdate = true;
@@ -1194,8 +1271,9 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   scene.add(rain);
   let rainTarget = 0, rainNow = 0, lastT = 0;
   group.setRain = (v) => { rainTarget = v; };
-  // "Less motion": the plants and the pool hold still, the hatch snaps
+  // "Less motion": plants, pool, dust and light shafts hold still, the hatch snaps
   group.setCalm = (on) => {
+    drift = !(on || reduced);
     hatchSnap = on || reduced;
     swayAmt.value = on || reduced ? 0 : 1;
     if (group.water) group.water.uWave.value = on || reduced ? 0 : 1;
@@ -1206,7 +1284,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     baseUpdate(t);
     const dt = Math.min(0.05, Math.max(0, t - lastT));
     lastT = t;
-    plantTime.value = t;
+    plantTime.value = animT;
     // projector: dim at rest, brighter while a shape is being rebuilt
     projNow += (projTarget - projNow) * Math.min(1, dt * 4);
     if (group.baked) group.baked.uPlinth.value.setRGB(0.62, 0.72, 1.0).multiplyScalar(group.bakedGain.plinth * (0.35 + projNow * 2.2));
@@ -1214,7 +1292,7 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     beamMat.uniforms.uStrength.value = pk;
     lensMat.color.setScalar(0.7 + projNow * 0.8);
     speckMat.opacity = 0.25 + projNow * 0.6;
-    for (let i = 0; i < specks; i++) {
+    if (drift) for (let i = 0; i < specks; i++) {
       sp[i * 3 + 1] += dt * (0.12 + (i % 5) * 0.03) * (1 + projNow * 2);
       if (sp[i * 3 + 1] > 0.27 + beamH) sp[i * 3 + 1] = 0.27;
     }
@@ -1229,13 +1307,15 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
     if (hatchSnap) hatchOpen = hatchTarget;
     else hatchOpen += Math.sign(hatchTarget - hatchOpen) * Math.min(Math.abs(hatchTarget - hatchOpen), dt / 2.6);
     const swing = hatchOpen * hatchOpen * (3 - 2 * hatchOpen);
-    for (const { pivot, k } of panes) pivot.rotation.z = k * swing * 1.2;
+    for (const { pivot, k } of panes) pivot.rotation.z = -k * swing * 1.2; // up and outward
     const letIn = Math.min(1, Math.max(0, (hatchOpen - 0.6) / 0.4));
     rainNow += (rainTarget * letIn - rainNow) * Math.min(1, dt * 1.2);
     rainMat.opacity = rainNow * 0.32;
     rain.visible = rainNow > 0.01;
     moteMat.opacity = 0.55 * (1 - 0.8 * rainNow);
     if (group.water) group.water.uRain.value = rainNow;
+    group.raining = rain.visible;
+    group.moving = rain.visible || Math.abs(projTarget - projNow) > 0.002 || Math.abs(hatchTarget - hatchOpen) > 0.001;
     if (!rain.visible) return;
     for (let i = 0; i < dropCount; i++) {
       const fall = dropSpeed[i] * dt, k = i * 6;
@@ -1395,6 +1475,30 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
   }
   group.haze = hazeMat.uniforms;
 
+  /* mist on the water at night and in the rain (sky.js sets how much) */
+  const mistMat = new THREE.ShaderMaterial({
+    vertexShader: mistVert,
+    fragmentShader: mistFrag,
+    uniforms: { uTime: plantTime, uStrength: { value: 0 }, uColor: { value: new THREE.Color() } },
+    transparent: true,
+    depthWrite: false,
+  });
+  const mist = new THREE.Group();
+  // (clear of the plinth, which stands at z -0.9 to 0.9)
+  for (const z of lite ? [-2.6, 1.6, 3.2] : [-3.4, -2.3, -1.2, 1.3, 2.4, 3.5]) {
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(poolW - 0.1, 1.5), mistMat);
+    sheet.position.set(0, 0.7, z);
+    sheet.renderOrder = 3 + z * 0.1; // far to near
+    sheet.layers.set(1); // the pool's mirror only sees layer 0, so it skips the mist
+    mist.add(sheet);
+  }
+  scene.add(mist);
+  group.setMist = (color, strength) => {
+    mist.visible = strength > 0.01;
+    mistMat.uniforms.uColor.value.copy(color);
+    mistMat.uniforms.uStrength.value = strength;
+  };
+
   group.lights = { hemi, fill, moon, stepLight, uplights: uplightList, washes, rain: rainMat, keyGain: 22, ambientGain: 0.5 };
   group.shadowLight = lite ? null : fill;
 
@@ -1418,7 +1522,9 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
       const albedo = tex.clone();
       albedo.needsUpdate = true;
       albedo.repeat.set(1, 1);
-      const { mat, uniforms } = bakedMaterial(albedo, lightmap, info.scale);
+      const albedoFloor = floorTex.clone();
+      albedoFloor.needsUpdate = true;
+      const { mat, uniforms } = bakedMaterial(albedo, albedoFloor, lightmap, info.scale);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.matrixAutoUpdate = false;
       scene.add(mesh);
@@ -1427,6 +1533,13 @@ export function buildAtrium(scene, { lite = false, reduced = false } = {}) {
       for (const b of concreteBoxes) if (!isRoof(b)) b.visible = false;
       // the baked light replaces the live key light's shadows on concrete
       fill.castShadow = false;
+      // The remaining live lights only reach plants, leaves and steel now, and
+      // nothing blocks them, so keep each one where its light would really
+      // fall: lamps below the mezzanine slab, skylight inside its shaft.
+      uplightList.forEach((u, i) => { u.distance = i < 4 ? 4.2 : 2.4; }); // the last two sit right under the terrace plants
+      stepLight.distance = 3.6;
+      moon.angle = 0.18;
+      moon.penumbra = 0.6;
       lens.position.y = 0.233; // down into the modelled plinth's lens well
       group.baked = uniforms;
       group.bakedMesh = mesh;

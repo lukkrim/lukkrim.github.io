@@ -9,6 +9,7 @@ import { buildAtrium } from './atrium.js';
 import { buildShapes } from './shapes.js';
 import { createParticles } from './particles.js';
 import { createSky } from './sky.js';
+import { stacked } from './content.js';
 
 // Film look: vignette, a little grain and a hint of colour fringing at the edges.
 const FilmShader = {
@@ -43,7 +44,7 @@ export const PRESETS = {
   research: { pos: [-2.8, 2.2, 9.0], look: [0, 3.1, 0], shift: 0.2, shiftY: 0.04 },
   about: { pos: [1.5, 2.8, 10.4], look: [0, 3.2, 0], shift: -0.28, shiftY: 0.04 },
   experience: { pos: [3.4, 1.1, 9.4], look: [0, 3.3, 0], shift: 0.22, shiftY: 0.04 },
-  contact: { pos: [0, 1.0, 14.6], look: [0, 3.4, 0], shift: 0, shiftY: 0.42 },
+  contact: { pos: [0, 2.6, 17.5], look: [0, 2.4, 0], shift: 0, shiftY: 0.29 },
   detail: { pos: [1.2, 2.0, 7.8], look: [0, 3.1, 0], shift: 0.1, shiftY: 0.04 },
 };
 
@@ -71,6 +72,7 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   scene.fog = new THREE.FogExp2(0x141b28, 0.03);
 
   const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 260); // far enough for the hills
+  camera.layers.enable(1); // things the pool doesn't mirror (the mist)
   camera.position.set(0, 1.6, 14);
 
   const atrium = buildAtrium(scene, { lite, reduced });
@@ -86,7 +88,11 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.6, 0.5, 0.38);
-  if (lite) bloom.resolution.set(window.innerWidth / 2, window.innerHeight / 2);
+  // The glow is about half the cost of a frame. It is soft anyway, so phones
+  // draw it at half size, and a slow laptop steps down to that first.
+  let bloomScale = lite ? 0.5 : 1;
+  const setBloomSize = bloom.setSize.bind(bloom);
+  bloom.setSize = (w, h) => setBloomSize(w * bloomScale, h * bloomScale);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const film = new ShaderPass(FilmShader);
@@ -260,7 +266,7 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   const clock = new THREE.Clock();
   let running = true;
   let onFrame = null;
-  const narrow = () => window.innerWidth < 760;
+  const narrow = () => stacked.matches;
 
   let simTime = 0;
   let shadowFrame = 0;
@@ -273,8 +279,8 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
   }
 
   // If the machine can't keep up (average frame slower than ~45 FPS), first
-  // refresh the pool's reflection every other frame, then render fewer
-  // pixels. Only ever steps down, 0.25 at a time, never below 1x.
+  // draw the glow at half size, then refresh the pool's reflection every
+  // other frame, then render fewer pixels. Only ever steps down, 0.25 at a time, never below 1x.
   let perfTime = 0, perfFrames = 0, settled = 0, reflectHalved = false;
   function adaptResolution(raw) {
     if (intro < 1 || raw > 0.25) return; // ignore loading and tab switches
@@ -282,6 +288,11 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
     if (perfTime < 1.5) return;
     const avg = perfTime / perfFrames;
     perfTime = 0; perfFrames = 0;
+    if (avg > 1 / 45 && bloomScale === 1 && bloom.enabled) {
+      bloomScale = 0.5;
+      resize();
+      return;
+    }
     if (avg > 1 / 45 && !reflectHalved && atrium.setReflectEvery) {
       atrium.setReflectEvery(2);
       reflectHalved = true;
@@ -295,6 +306,25 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
       resize();
       settled++;
     }
+  }
+
+  // In "less motion" nothing drifts, so once everything has come to rest there
+  // is nothing new to draw: the last picture stays up and the GPU idles. (It
+  // still redraws every two seconds, for models and textures that arrive late.)
+  let stillFrames = 0, lastDraw = -10, lastLook = '';
+  function worthDrawing(t) {
+    const u = particles.uniforms;
+    const look = calm ? [
+      ...camera.matrixWorld.elements, camera.projectionMatrix.elements[8], camera.projectionMatrix.elements[9], camera.aspect,
+      u.uMix.value, u.uGain.value, u.uFocusDim.value, u.uIntro.value, u.uColor.value.r, u.uColor.value.b,
+      ...u.uFocus.value.toArray(), particles.points.rotation.y, particles.points.position.y,
+    ].map((v) => v.toFixed(4)).join() + particles.shape : '';
+    const resting = calm && look === lastLook && sky.settled() && !atrium.moving;
+    stillFrames = resting ? stillFrames + 1 : 0;
+    lastLook = look;
+    if (stillFrames > 20 && t - lastDraw < 2) return false;
+    lastDraw = t;
+    return true;
   }
 
   function step(dt) {
@@ -370,7 +400,7 @@ export function createStage(canvas, { lite, reduced, onSkyLabel }) {
 
     // the building's shadows are drawn during the first few frames, then kept
     if (shadowFrame < 3) { renderer.shadowMap.needsUpdate = true; shadowFrame++; }
-    composer.render();
+    if (worthDrawing(t)) composer.render();
     if (onFrame) onFrame(t);
   }
 
