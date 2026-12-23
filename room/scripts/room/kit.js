@@ -108,12 +108,26 @@ export function createKit(scene) {
   });
 
   // things the visitor can hover + click
-  const clickables = [];
-  const clickable = (obj, label, action) => {
+  // (`name` lets the "Things in the room" buttons find the same action, see room.js)
+  const clickables = [], named = {};
+  const clickable = (obj, label, action, name) => {
     obj.userData.label = label;
     obj.userData.action = action;
     clickables.push(obj);
+    if (name) named[name] = obj;
+  };
+  // An invisible, roomier shape around something thin or small. It only counts when the click
+  // didn't land on anything else, so it never takes a click away from a neighbour.
+  const pads = [];
+  const pad = (geo, pos, parent, like) => {
+    const m = new THREE.Mesh(geo);
+    m.position.set(...pos);
+    m.visible = false; // never drawn, but the raycaster still finds it
+    m.userData = like.userData; // same label and action
+    parent.add(m);
+    pads.push(m);
+    return m;
   };
 
-  return { scene, grad, toon, ink, add, box, cyl, sphere, rod, squareTube, canvasTex, glowTex, clickables, clickable };
+  return { scene, grad, toon, ink, add, box, cyl, sphere, rod, squareTube, canvasTex, glowTex, clickables, clickable, named, pads, pad };
 }

@@ -83,7 +83,10 @@ export function buildShell({ scene, box, grad, canvasTex, clickable }, { onWindo
   );
   glass.position.set(-0.85, SILL_TOP + innerH / 2, wz - 0.022);
   scene.add(glass);
-  if (onWindow) clickable(glass, 'look outside', () => onWindow(glass));
+  if (onWindow) {
+    clickable(glass, 'skip ahead in time', () => onWindow(glass), 'time');
+    glass.userData.behind = true; // things on the sill win over it when a click lands close to them
+  }
 
   return {
     sillTop: SILL_TOP,

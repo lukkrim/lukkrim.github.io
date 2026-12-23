@@ -48,6 +48,8 @@
   .p-chord { font-size: 22px; }
   .p-controls { padding: 0; }
   .player-pill { left: 12px; bottom: 12px; }
+  /* out of the way while scrolling down to read (player.js), unless it's in use */
+  .player-pill.tucked:not(.playing, :focus-visible) { opacity: 0; transform: translateY(80px); pointer-events: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

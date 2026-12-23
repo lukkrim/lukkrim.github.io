@@ -1,8 +1,9 @@
 // hero.js — the scroll-driven intro. Loads the 3D room (if WebGL2 works), feeds it the
 // scroll progress, shows/hides the big intro words and hints, and cross-fades from the
 // laptop screen into the page content.
-import { $, $$, reduceMotion, finePointer, clamp01 } from '../lib/dom.js';
+import { $, $$, reduceMotion, finePointer, clamp01, goTo } from '../lib/dom.js';
 import { isBooted } from '../intro/boot.js';
+import { keepPlace } from '../intro/arrive.js';
 import { showBubble } from '../ui/bubble.js';
 import { onSky } from '../../../shared/daylight.js';
 
@@ -24,7 +25,7 @@ export function initHero({ radio }) {
   const clickHint = $('.click-hint');
   const hoverLabel = $('#hover-label');
   const swipeHint = $('#swipe-hint');
-  swipeHint.textContent = finePointer ? '← drag to look around →' : '← swipe to look around →';
+  swipeHint.textContent = finePointer ? '← drag to look around →' : '← swipe to look, tap things →';
 
   // "hi, i'm samson ☾" gets a sun while the sun is up in San Diego
   const greetIcon = $('.w1 em');
@@ -38,6 +39,7 @@ export function initHero({ radio }) {
 
   // arrow keys look around too
   window.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return; // Alt+← is the browser's Back
     if (!isBooted() || !room || heroProgress() > 0.7 || e.target.matches('input, textarea, button')) return;
     if (e.key === 'ArrowLeft') room.nudge(-0.25);
     if (e.key === 'ArrowRight') room.nudge(0.25);
@@ -55,11 +57,20 @@ export function initHero({ radio }) {
     } catch { return false; }
   }
 
+  // No 3D room: a plain title instead, and the content underneath fully visible. onScroll may
+  // already have faded it out, so that is undone here too.
+  function showPlainPage() {
+    keepPlace(() => document.body.classList.add('no-webgl'));
+    for (const el of [heroSticky, contentEl]) el.style.opacity = el.style.pointerEvents = '';
+  }
+
   if (webglOK()) {
     import('../room/room.js')
       .then(({ createRoom }) => {
         room = createRoom({
           canvas: $('#room'),
+          rain: radio.rainOn,
+          isBooted,
           onHover(label) {
             hoverLabel.textContent = label || '';
             hoverLabel.classList.toggle('on', !!label);
@@ -72,16 +83,22 @@ export function initHero({ radio }) {
             showBubble(text, p.x, p.y);
           },
         });
-        room.setRain(radio.rainOn);
         room.setMusic(radio.playing);
+        // the same things as buttons, for the keyboard and screen readers
+        const things = $('#things');
+        things.hidden = false;
+        things.addEventListener('click', (e) => {
+          const act = e.target.closest('button')?.dataset.act;
+          if (act) room.act(act);
+        });
         onScroll();
       })
       .catch((err) => {
         console.error(err);
-        document.body.classList.add('no-webgl');
+        showPlainPage();
       });
   } else {
-    document.body.classList.add('no-webgl');
+    showPlainPage();
   }
   // the player's rain button also turns the rain outside the window on/off
   radio.on('rain', (on) => room?.setRain(on));
@@ -106,6 +123,7 @@ export function initHero({ radio }) {
       contentEl.style.opacity = cin.toFixed(3);
       contentEl.style.pointerEvents = cin > 0.5 ? '' : 'none';
     }
+    document.body.classList.toggle('reading', p > 0.9);
     scrollHint.style.opacity = p > 0.03 ? 0 : 1;
     clickHint.style.opacity = p > 0.5 ? 0 : 1;
     swipeHint.style.opacity = p > 0.6 ? 0 : '';
@@ -117,6 +135,6 @@ export function initHero({ radio }) {
   // sidebar "back to the room" link
   $('#back-room').addEventListener('click', (e) => {
     e.preventDefault();
-    scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    scrollTo({ top: 0, behavior: reduceMotion ? 'instant' : 'smooth' });
   });
 }

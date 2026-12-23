@@ -5,10 +5,12 @@
   <script src="../shared/theme.js"></script>
   <script>
     // With JavaScript the page starts under the boot screen; without it, everything is plain and visible.
-    // Returning visitors go straight in, and if the page's own code never gets going the text is uncovered anyway.
+    // Returning visitors and links to a section (/room/#research) go straight in, and if the page's
+    // own code never gets going the text is uncovered anyway.
     (function (c) {
       c.add('js');
       try { if (localStorage.getItem('room:seen') === '1') c.add('returning'); } catch (e) {}
+      if (/^#(content|projects|about|research|experience|education|community|contact)$/.test(location.hash)) c.add('returning');
       setTimeout(function () { if (!window.__started) c.add('late'); }, 10000);
     })(document.documentElement.classList);
   </script>
@@ -56,20 +58,57 @@
   <link rel="stylesheet" href="styles/components/player.css" />
   <link rel="stylesheet" href="styles/components/bubble.css" />
   <script type="importmap">
-    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" } }
   </script>
+  <!-- fetch the code files side by side instead of one after another -->
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" />
+  <link rel="modulepreload" href="../shared/daylight.js" />
+  <link rel="modulepreload" href="../shared/weather.js" />
+  <link rel="modulepreload" href="scripts/main.js" />
+  <link rel="modulepreload" href="scripts/lib/dom.js" />
+  <link rel="modulepreload" href="scripts/intro/arrive.js" />
+  <link rel="modulepreload" href="scripts/intro/boot.js" />
+  <link rel="modulepreload" href="scripts/hero/hero.js" />
+  <link rel="modulepreload" href="scripts/ui/bubble.js" />
+  <link rel="modulepreload" href="scripts/audio/lofi.js" />
+  <link rel="modulepreload" href="scripts/audio/player.js" />
+  <link rel="modulepreload" href="scripts/background/starfield.js" />
+  <link rel="modulepreload" href="scripts/sidebar/sidebar.js" />
+  <link rel="modulepreload" href="scripts/sections/research.js" />
+  <link rel="modulepreload" href="scripts/effects/reveal.js" />
+  <link rel="modulepreload" href="scripts/room/room.js" />
+  <link rel="modulepreload" href="scripts/room/kit.js" />
+  <link rel="modulepreload" href="scripts/room/sky-looks.js" />
+  <link rel="modulepreload" href="scripts/room/props/calisthenics.js" />
+  <link rel="modulepreload" href="scripts/room/props/cat.js" />
+  <link rel="modulepreload" href="scripts/room/props/clock.js" />
+  <link rel="modulepreload" href="scripts/room/props/curtains.js" />
+  <link rel="modulepreload" href="scripts/room/props/desk.js" />
+  <link rel="modulepreload" href="scripts/room/props/floor-plant.js" />
+  <link rel="modulepreload" href="scripts/room/props/lamp.js" />
+  <link rel="modulepreload" href="scripts/room/props/laptop.js" />
+  <link rel="modulepreload" href="scripts/room/props/mug.js" />
+  <link rel="modulepreload" href="scripts/room/props/outside.js" />
+  <link rel="modulepreload" href="scripts/room/props/record-player.js" />
+  <link rel="modulepreload" href="scripts/room/props/shadows.js" />
+  <link rel="modulepreload" href="scripts/room/props/shelf.js" />
+  <link rel="modulepreload" href="scripts/room/props/shell.js" />
+  <link rel="modulepreload" href="scripts/room/props/wall-decor.js" />
+  <link rel="modulepreload" href="scripts/room/props/whiteboard.js" />
+  <link rel="modulepreload" href="scripts/room/props/window-light.js" />
 </head>
 <body class="is-booting">
+  <span class="sr-only" id="page-top" tabindex="-1">Samson's room</span>
+  <a class="skip" href="#content">skip to content</a>
   <nav class="site-switch" aria-label="Site version">
     <a href="../" data-site-to="atrium"><span aria-hidden="true">✦</span> atrium</a>
     <span aria-current="page"><span aria-hidden="true">☾</span> room</span>
   </nav>
-  <a class="skip" href="#content">skip to content</a>
 
   <!-- ================= BOOT / INTRO ================= -->
   <div id="boot" role="dialog" aria-label="Welcome">
     <div class="boot-inner">
-      <pre id="boot-log" aria-live="polite"></pre>
+      <pre id="boot-log"></pre>
       <div class="boot-actions" id="boot-actions">
         <button class="btn btn-yellow big" id="enter-music"><span class="cassette-ico">▶</span> tune in <small>(with lofi)</small></button>
         <button class="btn btn-ghost" id="enter-quiet">enter quietly</button>
@@ -81,7 +120,20 @@
   <!-- ================= HERO: 3D ROOM ================= -->
   <section id="hero" aria-label="Intro">
     <div class="hero-sticky">
-      <canvas id="room" aria-label="A cozy cel-shaded desk at night: laptop, lamp, tea, a sleeping cat on the windowsill and rain outside."></canvas>
+      <canvas id="room" role="img" aria-label="Samson's room, drawn in 3D: a desk with a laptop, a lamp, a mug of tea and a record player, a cat asleep on the windowsill, a cork board and a big plant. The light follows the time of day in San Diego."></canvas>
+      <!-- everything clickable in the room as plain buttons; shows up when tabbed into -->
+      <div class="things" id="things" hidden>
+        <p id="things-title">Things in the room</p>
+        <ul aria-labelledby="things-title">
+          <li><button data-act="time">skip ahead in time</button></li>
+          <li><button data-act="curtains">open or close the curtains</button></li>
+          <li><button data-act="lamp">switch the lamp on or off</button></li>
+          <li><button data-act="music">play or pause the music</button></li>
+          <li><button data-act="cat">pet the cat</button></li>
+          <li><button data-act="projects">see what I made</button></li>
+          <li><button data-act="research">see my research</button></li>
+        </ul>
+      </div>
       <div class="hero-words" aria-hidden="true">
         <p class="word w1" data-in="0" data-out="0.22">samson's <span>room</span> <em>☾</em></p>
         <p class="word w2" data-in="0.22" data-out="0.46">math-cs <span>+</span><br />data science <span>@ ucsd</span></p>
@@ -138,11 +190,11 @@
         <div class="shelf-row own">
           <article class="proj feature">
             <a class="print" style="--tilt:-1.8deg" href="https://lukkrim.github.io/lakeside/" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
-              <img src="../shared/projects/lakeside.jpg" width="720" height="450" loading="lazy" alt="" />
-              <span class="print-cap">lakeside swing</span>
+              <img src="../shared/projects/lakeside.jpg" width="1440" height="900" loading="lazy" alt="" />
+              <span class="print-cap">lakeside</span>
             </a>
-            <h3>Lakeside Swing</h3>
-            <p>A lofi chill room: a rope swing over a lake at night, drawn as glowing dots or ASCII on the GPU. Change the season, weather and time of day, add your own photos, and listen to music that's generated live.</p>
+            <h3>Lakeside</h3>
+            <p>Three scenes to leave open while you work: a swing by a lake, a rainy window and a sunny terrace. Each one is drawn live on the GPU as glowing dots or ASCII, with seasons, weather and generated music.</p>
             <div class="chips sm"><span class="chip">WebGL2</span><span class="chip">GLSL shaders</span><span class="chip">Web Audio</span></div>
             <div class="proj-links">
               <a href="https://lukkrim.github.io/lakeside/" target="_blank" rel="noopener">Open live demo</a>
@@ -152,13 +204,13 @@
 
           <article class="proj">
             <a class="print" style="--tilt:1.6deg" href="https://lukkrim.github.io/airmail/" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
-              <img src="../shared/projects/airmail.jpg" width="720" height="450" loading="lazy" alt="" />
+              <img src="../shared/projects/airmail.jpg" width="1440" height="900" loading="lazy" alt="" />
               <span class="print-cap">airmail</span>
               <span class="print-note">still in progress</span>
             </a>
             <h3>Airmail</h3>
-            <p>A daily game: fold a letter into a paper plane and fly it to a friend's city on the real wind, one flight a day, over real terrain. It's an early build, so expect a few bugs.</p>
-            <div class="chips sm"><span class="chip">three.js</span><span class="chip">live wind data</span><span class="chip">Blender</span></div>
+            <p>A daily game: fold a letter into a paper plane and fly it to a friend's city, one counted flight a day, on the real wind where it last landed. An early build, so expect a few bugs.</p>
+            <div class="chips sm"><span class="chip">three.js</span><span class="chip">Web Workers</span><span class="chip">live wind data</span></div>
             <div class="proj-links">
               <a href="https://lukkrim.github.io/airmail/" target="_blank" rel="noopener">Try the early build</a>
               <a href="https://github.com/lukkrim/airmail" target="_blank" rel="noopener">View code</a>
@@ -172,11 +224,11 @@
         <div class="shelf-row class">
           <article class="proj">
             <a class="print" style="--tilt:-1.2deg" href="https://lukkrim.github.io/DSC106-FinalProject/" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
-              <img src="../shared/projects/genre.jpg" width="720" height="450" loading="lazy" alt="" />
+              <img src="../shared/projects/genre.jpg" width="1440" height="900" loading="lazy" alt="" />
               <span class="print-cap">what does a genre sound like?</span>
             </a>
             <h3>What Does a Genre Sound Like?</h3>
-            <p>An interactive story about ~33,000 songs across six genres and 21 years. Listen to previews, guess the genre, then see what the audio data says. Built with three classmates.</p>
+            <p>Listen to song previews and guess the genre, then see which audio traits set six genres apart across 33,000 playlist tracks. Built with three classmates.</p>
             <div class="proj-links">
               <a href="https://lukkrim.github.io/DSC106-FinalProject/" target="_blank" rel="noopener">Open live demo</a>
               <a href="https://github.com/lukkrim/DSC106-FinalProject" target="_blank" rel="noopener">View code</a>
@@ -185,11 +237,11 @@
 
           <article class="proj">
             <a class="print" style="--tilt:1.4deg" href="https://lukkrim.github.io/DSC106-Project3/" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
-              <img src="../shared/projects/fires.jpg" width="720" height="450" loading="lazy" alt="" />
+              <img src="../shared/projects/fires.jpg" width="1440" height="900" loading="lazy" alt="" />
               <span class="print-cap">california fires</span>
             </a>
             <h3>California's Shifting Fire Footprint</h3>
-            <p>25 years of satellite fire detections across California's fire seasons, 2001 to 2025, on one map. Filter by fire intensity, by date, and by day or night.</p>
+            <p>21,440 satellite fire detections across Southern California, from the August to October seasons of 2001 to 2025. Filter by intensity, by date, and by day or night. Built with three classmates.</p>
             <div class="proj-links">
               <a href="https://lukkrim.github.io/DSC106-Project3/" target="_blank" rel="noopener">Open live demo</a>
               <a href="https://github.com/lukkrim/DSC106-Project3" target="_blank" rel="noopener">View code</a>
@@ -198,11 +250,11 @@
 
           <article class="proj">
             <a class="print" style="--tilt:-0.8deg" href="https://lukkrim.github.io/bikewatching/" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
-              <img src="../shared/projects/bikewatching.jpg" width="720" height="450" loading="lazy" alt="" />
+              <img src="../shared/projects/bikewatching.jpg" width="1440" height="900" loading="lazy" alt="" />
               <span class="print-cap">bikewatching</span>
             </a>
             <h3>Bikewatching</h3>
-            <p>Boston's bike-share stations on a map, colored by whether more riders leave or arrive. A slider filters the traffic by time of day.</p>
+            <p>A class lab: each circle is a bike-share station around Boston, colored by whether more riders leave or arrive. A slider moves through the day.</p>
             <div class="proj-links">
               <a href="https://lukkrim.github.io/bikewatching/" target="_blank" rel="noopener">Open live demo</a>
               <a href="https://github.com/lukkrim/bikewatching" target="_blank" rel="noopener">View code</a>
@@ -212,11 +264,34 @@
       </div>
     </section>
 
+    <!-- Grid placement in page.css: on wide screens the links and the small windows share the right
+         column; on narrow ones everything simply follows in this order. -->
     <div class="layout">
+      <!-- links: stays in view while reading on wide screens -->
+      <nav class="win win-links" aria-label="On this page">
+        <header class="win-bar"><span>★ links</span><b></b></header>
+        <div class="win-body">
+          <ul class="links">
+            <li><a href="#projects">☾ things i made</a></li>
+            <li><a href="#about">☾ about me</a></li>
+            <li><a href="#research">☾ research</a></li>
+            <li><a href="#experience">☾ experience</a></li>
+            <li><a href="#education">☾ education</a></li>
+            <li><a href="#community">☾ community</a></li>
+            <li><a href="#contact">☾ contact</a></li>
+            <li><a href="https://linkedin.com/in/lukrim" target="_blank" rel="noopener">☾ linkedin ↗</a></li>
+            <li><a href="https://github.com/lukkrim" target="_blank" rel="noopener">☾ github ↗</a></li>
+            <li><a href="../shared/samson-wan-resume.pdf" target="_blank" rel="noopener">☾ résumé (pdf) ↗</a></li>
+            <li><a href="#hero" id="back-room">☾ back to my room</a></li>
+            <li><a href="../" data-site-to="atrium">✦ the atrium version</a></li>
+          </ul>
+        </div>
+      </nav>
+
       <div class="col-main">
         <!-- about -->
         <article class="win reveal" id="about">
-          <header class="win-bar"><span>☾ about.txt</span><b></b></header>
+          <header class="win-bar"><h2><span aria-hidden="true">☾</span> about.txt</h2><b></b></header>
           <div class="win-body">
             <p>Hi! I'm <strong>Rensong (Samson) Wan</strong>. I'm originally from <strong>China</strong>, came to New York for high school and graduated from Brooklyn Tech, and now I study <strong>Math &amp; Computer Science</strong> and <strong>Data Science</strong> at UC San Diego (class of 2027).</p>
             <p>I like work that sits between creativity and rigor: shipping interfaces people actually enjoy using, and running careful experiments on how models learn.</p>
@@ -234,11 +309,11 @@
 
         <!-- research -->
         <article class="win win-yellow reveal" id="research">
-          <header class="win-bar"><span>🍼 research / babylm.ipynb</span><b></b></header>
+          <header class="win-bar"><h2><span aria-hidden="true">🍼</span> research / babylm.ipynb</h2><b></b></header>
           <div class="win-body">
             <div class="role-row">
               <div>
-                <h2 class="h2">BabyLM Challenge</h2>
+                <h3 class="h2">BabyLM Challenge</h3>
                 <p class="sub">Undergraduate Researcher · Data Science Capstone (DSC 180) · UC San Diego</p>
               </div>
               <span class="date-chip">Sep 2026 → Mar 2027</span>
@@ -250,7 +325,7 @@
               <div class="budget-note">≈ what a child hears by age 13. Big LLMs train on trillions of tokens.</div>
             </div>
 
-            <h3 class="mini">my idea: let the model sharpen its own learning signal</h3>
+            <h4 class="mini">my idea: let the model sharpen its own learning signal</h4>
             <p>A self-improving objective that combines <b>self-distillation from an EMA teacher</b> with <b>dynamic loss-based sample reweighting</b>, so no external pretrained teacher and no extra data are needed.</p>
 
             <div class="ablation" role="group" aria-label="2 by 2 ablation design">
@@ -267,7 +342,7 @@
             <p class="ab-desc" id="ab-desc" aria-live="polite"></p>
             <p class="small">Architecture, tokenizer, training data, token budget and hyperparameters stay fixed, so each cell isolates one component.</p>
 
-            <h3 class="mini">evaluated with</h3>
+            <h4 class="mini">evaluated with</h4>
             <div class="chips">
               <span class="chip">BLiMP</span><span class="chip">BLiMP Supplement</span><span class="chip">EWoK</span><span class="chip">(Super)GLUE</span><span class="chip">checkpoint loss curves</span><span class="chip">sample-weight analysis × seeds</span>
             </div>
@@ -277,7 +352,7 @@
 
         <!-- experience -->
         <article class="win reveal" id="experience">
-          <header class="win-bar"><span>⚔ quest_log / experience</span><b></b></header>
+          <header class="win-bar"><h2><span aria-hidden="true">⚔</span> quest_log / experience</h2><b></b></header>
           <div class="win-body">
             <ol class="quests">
               <li class="quest">
@@ -342,7 +417,7 @@
 
         <!-- education -->
         <article class="win win-mint reveal" id="education">
-          <header class="win-bar"><span>🎓 education.exe</span><b></b></header>
+          <header class="win-bar"><h2><span aria-hidden="true">🎓</span> education.exe</h2><b></b></header>
           <div class="win-body">
             <div class="edu">
               <div class="edu-card">
@@ -366,7 +441,7 @@
 
         <!-- extracurricular -->
         <article class="win reveal" id="community">
-          <header class="win-bar"><span>✿ community / side quests</span><b></b></header>
+          <header class="win-bar"><h2><span aria-hidden="true">✿</span> community / side quests</h2><b></b></header>
           <div class="win-body">
             <div class="side-quests">
               <div class="sq">
@@ -391,21 +466,6 @@
           </div>
         </article>
 
-        <!-- contact -->
-        <article class="win win-pink reveal" id="contact">
-          <header class="win-bar"><span>✉ contact.me</span><b></b></header>
-          <div class="win-body contact">
-            <h2 class="h2 big">Excited to chat?<br />Let's talk!</h2>
-            <p>Open to internships, research collaborations and fun frontend projects. My inbox is always open.</p>
-            <div class="contact-btns">
-              <a class="btn btn-yellow" href="mailto:rensongwan@gmail.com">✉ rensongwan@gmail.com</a>
-              <a class="btn btn-mint" href="mailto:r1wan@ucsd.edu">🎓 r1wan@ucsd.edu</a>
-              <a class="btn btn-lav" href="https://linkedin.com/in/lukrim" target="_blank" rel="noopener">in / lukrim</a>
-              <a class="btn" href="https://github.com/lukkrim" target="_blank" rel="noopener">github / lukkrim</a>
-              <a class="btn" href="../shared/samson-wan-resume.pdf" target="_blank" rel="noopener">📄 résumé.pdf</a>
-            </div>
-          </div>
-        </article>
       </div>
 
       <!-- ================= SIDEBAR ================= -->
@@ -425,32 +485,12 @@
         <div class="win win-dark reveal">
           <header class="win-bar"><span>systems status</span><b></b></header>
           <div class="win-body pix status">
-            <p><i class="ok">[ OK ]</i> samson.dev</p>
+            <p><i class="ok">[ OK ]</i> samson's room</p>
             <p id="st-radio"><i class="wait">[ ·· ]</i> lofi radio</p>
-            <p><i class="busy">[ <span class="spin">|</span> ]</i> babylm pretraining</p>
+            <p><i class="busy">[ <span class="spin">|</span> ]</i> babylm research</p>
             <p><i class="ok">[ OK ]</i> tea (refilled)</p>
             <p><i class="ok">[ OK ]</i> cat (asleep)</p>
             <p><i class="warn">[WARN]</i> sleep schedule</p>
-          </div>
-        </div>
-
-        <div class="win reveal">
-          <header class="win-bar"><span>★ links</span><b></b></header>
-          <div class="win-body">
-            <ul class="links">
-              <li><a href="#projects">☾ things i made</a></li>
-              <li><a href="#about">☾ about me</a></li>
-              <li><a href="#research">☾ research</a></li>
-              <li><a href="#experience">☾ experience</a></li>
-              <li><a href="#education">☾ education</a></li>
-              <li><a href="#community">☾ community</a></li>
-              <li><a href="#contact">☾ contact</a></li>
-              <li><a href="https://linkedin.com/in/lukrim" target="_blank" rel="noopener">☾ linkedin ↗</a></li>
-              <li><a href="https://github.com/lukkrim" target="_blank" rel="noopener">☾ github ↗</a></li>
-              <li><a href="../shared/samson-wan-resume.pdf" target="_blank" rel="noopener">☾ résumé (pdf) ↗</a></li>
-              <li><a href="#hero" id="back-room">☾ back to my room</a></li>
-              <li><a href="../" data-site-to="atrium">✦ the atrium version</a></li>
-            </ul>
           </div>
         </div>
 
@@ -464,7 +504,7 @@
           </div>
         </div>
 
-        <div class="win win-dark reveal">
+        <div class="win win-dark win-guests reveal">
           <header class="win-bar"><span>guest counter</span><b></b></header>
           <div class="win-body pix">
             <p>you've visited this site</p>
@@ -482,6 +522,22 @@
           <span class="b88 b6">TEA POWERED</span>
         </div>
       </aside>
+
+      <!-- contact -->
+      <article class="win win-pink reveal" id="contact">
+        <header class="win-bar"><span>✉ contact.me</span><b></b></header>
+        <div class="win-body contact">
+          <h2 class="h2 big">Excited to chat?<br />Let's talk!</h2>
+          <p>Open to internships, research collaborations and fun frontend projects. My inbox is always open.</p>
+          <div class="contact-btns">
+            <a class="btn btn-yellow" href="mailto:rensongwan@gmail.com">✉ rensongwan@gmail.com</a>
+            <a class="btn btn-mint" href="mailto:r1wan@ucsd.edu">🎓 r1wan@ucsd.edu</a>
+            <a class="btn btn-lav" href="https://linkedin.com/in/lukrim" target="_blank" rel="noopener">in / lukrim</a>
+            <a class="btn" href="https://github.com/lukkrim" target="_blank" rel="noopener">github / lukkrim</a>
+            <a class="btn" href="../shared/samson-wan-resume.pdf" target="_blank" rel="noopener">📄 résumé.pdf</a>
+          </div>
+        </div>
+      </article>
     </div>
 
     <footer class="foot">

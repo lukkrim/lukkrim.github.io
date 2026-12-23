@@ -66,7 +66,7 @@ export function buildCurtains({ scene, rod, sphere, box, grad, canvasTex, clicka
       ? pick(['cozy mode ☾', 'nap time…', "the cat's still back there, zzz"])
       : pick(['let the light in', 'hello, outside ✦']), panels[0].mesh);
   };
-  panels.forEach((p) => clickable(p.mesh, label(), toggle));
+  panels.forEach((p) => clickable(p.mesh, label(), toggle, 'curtains'));
 
   // each panel keeps its outer edge on the rod and stretches toward the middle
   function place(p) {

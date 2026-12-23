@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { INK, ROOM, pick } from '../kit.js';
 
-export function buildCat({ scene, add, sphere, canvasTex, clickable }, { onBubble, sillTop }) {
+export function buildCat({ scene, add, sphere, canvasTex, clickable, pad }, { onBubble, sillTop }) {
   const cat = new THREE.Group();
-  cat.position.set(-1.22, sillTop, ROOM.wz + 0.17);
+  cat.position.set(-1.25, sillTop, ROOM.wz + 0.17);
   cat.rotation.y = Math.PI - 0.7;
   scene.add(cat);
   const CAT = '#f0a35e';
@@ -48,10 +48,17 @@ export function buildCat({ scene, add, sphere, canvasTex, clickable }, { onBubbl
     zzz.push(s);
   }
   let purr = 0;
-  cat.traverse((o) => o.isMesh && clickable(o, 'pet the cat', () => { purr = 1; onBubble?.(pick(['purrrr~', 'mrrp?', '*slow blink*', 'zzz… purr']), catHead); }));
+  let hop = 0; // counts down through one small hop
+  cat.traverse((o) => o.isMesh && clickable(o, 'pet the cat', () => { purr = 1; onBubble?.(pick(['purrrr~', 'mrrp?', '*slow blink*', 'zzz… purr']), catHead); }, 'cat'));
+  pad(new THREE.BoxGeometry(0.46, 0.28, 0.32), [-0.03, 0.12, 0], cat, catBody);
 
   return {
+    // a small stir in its sleep, to show that things here react
+    nudge() { hop = 1; },
     update(dt, time) {
+      hop = Math.max(0, hop - dt * 1.1);
+      cat.position.y = sillTop + Math.sin(hop * Math.PI) ** 2 * 0.035;
+      cat.rotation.z = Math.sin(hop * Math.PI * 4) * 0.06 * hop;
       purr = Math.max(0, purr - dt * 0.5);
       const breath = 1 + Math.sin(time * 1.6) * 0.035 + Math.sin(time * 30) * 0.01 * purr;
       catBody.scale.set(1.7, 0.75 * breath, 1.05 * breath);

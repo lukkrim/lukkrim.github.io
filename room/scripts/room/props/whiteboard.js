@@ -3,6 +3,7 @@
 // Click it to jump to the research section.
 import * as THREE from 'three';
 import { ROOM, INK } from '../kit.js';
+import { goTo } from '../../lib/dom.js';
 
 export function buildWhiteboard({ scene, box, cyl, grad, canvasTex, clickable }) {
   const W = 1.05, H = 0.72;
@@ -23,8 +24,7 @@ export function buildWhiteboard({ scene, box, cyl, grad, canvasTex, clickable })
     m.rotation.z = Math.PI / 2;
   });
 
-  const goResearch = () => document.getElementById('research')?.scrollIntoView({ behavior: 'smooth' });
-  wb.traverse((o) => o.isMesh && clickable(o, 'see my research ↓', goResearch));
+  wb.traverse((o) => o.isMesh && clickable(o, 'see my research ↓', () => goTo('research'), 'research'));
 
   return { redraw() { tex.userData.redraw(drawBoard); } };
 }
@@ -82,7 +82,7 @@ function drawBoard(ctx, w, h) {
   ctx.setLineDash([]);
   ctx.fillStyle = '#2f5fbf';
   ctx.font = hand(30);
-  ctx.fillText('≤ 100M words', 318, 236);
+  ctx.fillText('<100M words', 318, 236);
   ctx.font = hand(26);
   ctx.fillText('(a 13-year-old’s worth)', 300, 270);
 }

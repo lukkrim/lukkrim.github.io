@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { ROOM, pick } from '../kit.js';
 
-export function buildPullUpBar({ scene, add, box, squareTube, clickable }, { onBubble }) {
+export function buildPullUpBar({ scene, add, box, squareTube, clickable, pad }, { onBubble }) {
   // Two welded brackets (wall plate + arm + diagonal brace) bolted to the left wall,
   // with a round bar spanning the ends of the arms.
   const STEEL = '#b9c0d4';
@@ -35,10 +35,12 @@ export function buildPullUpBar({ scene, add, box, squareTube, clickable }, { onB
     onBubble?.(pullReps === 12 ? '12 reps! ✦ new PR' : `pull-up #${pullReps} 💪`, pullBar);
   }));
 
+  pad(new THREE.BoxGeometry(0.3, 1.4, 0.26), [0, 0, 0], pullBar, pullBar);
+
   return { pullBar };
 }
 
-export function buildParallettes({ scene, add, box, clickable }, { onBubble }) {
+export function buildParallettes({ scene, add, box, clickable, pad }, { onBubble }) {
   // Wooden bars with grey sleeves on black uprights and flat foot plates.
   const parallettes = new THREE.Group();
   parallettes.position.set(-3.0, 0, -1.05);
@@ -74,6 +76,8 @@ export function buildParallettes({ scene, add, box, clickable }, { onBubble }) {
     });
   });
   parallettes.traverse((o) => o.isMesh && clickable(o, 'L-sit?', () => onBubble?.(pick(['L-sit: 10s… 11s… ✦', 'doing a handstand 🤸', 'planche...']), parallettes)));
+  // one low box over the pair, bars and feet together
+  pad(new THREE.BoxGeometry(0.72, 0.32, 0.68), [0, 0.15, 0], parallettes, parallettes.children[0].children[0]);
   return {
     setLook(l) { cornerLight.color.copy(l.corner); cornerLight.intensity = l.cornerI; },
   };

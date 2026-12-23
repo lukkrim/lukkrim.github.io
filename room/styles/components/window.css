@@ -6,15 +6,16 @@
   border: 3px solid var(--ink); border-radius: var(--radius);
   box-shadow: var(--shadow); overflow: hidden;
   transition: transform .25s, box-shadow .25s;
-  scroll-margin-top: 24px;
+  scroll-margin-top: 24px; /* jumps land the title bar clear of the top edge */
 }
-.col-main .win:hover { transform: translate(-3px, -3px); box-shadow: 10px 10px 0 var(--ink); }
+.layout article.win:hover { transform: translate(-3px, -3px); box-shadow: 10px 10px 0 var(--ink); }
 .win-bar {
   display: flex; justify-content: space-between; align-items: center;
   background: var(--night-2); color: var(--cream);
   font-family: var(--pix); font-size: 21px; padding: 4px 12px;
   border-bottom: 3px solid var(--ink);
 }
+.win-bar h2 { margin: 0; font: inherit; }
 .win-bar b { width: 56px; height: 14px; background:
   radial-gradient(circle, var(--rose) 5px, transparent 6px) 0 50% / 18px 14px no-repeat,
   radial-gradient(circle, var(--yellow) 5px, transparent 6px) 19px 50% / 18px 14px no-repeat,
@@ -38,6 +39,12 @@
 
 .quest h3, .sq h3, .edu-card h3 { font-family: var(--display); font-weight: 400; font-size: 1.25rem; margin: 0; color: var(--ink); }
 
+/* one column: the title bar runs under the fixed version switch, so land below it */
+@media (min-width: 721px) and (max-width: 980px) {
+  .win { scroll-margin-top: 74px; }
+}
+
 @media (max-width: 720px) {
+  .win { scroll-margin-top: 14px; }
   .win-body { padding: 18px 18px 20px; }
 }

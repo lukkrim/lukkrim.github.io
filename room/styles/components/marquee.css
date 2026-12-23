@@ -6,6 +6,11 @@
 .marquee span::after { content: '✦'; margin-left: 44px; color: var(--cream); -webkit-text-stroke: 2px var(--ink); }
 @keyframes marquee { to { transform: translateX(-50%); } }
 
+/* starts clear of the music button (see page.css) and still runs off the right edge */
+@media (min-width: 721px) and (max-width: 1320px) {
+  .marquee { margin: 20px -72px 0 0; }
+}
+
 @media (max-width: 720px) {
   .marquee { margin: 20px -16px 0; }
 }
@@ -13,3 +18,6 @@
 @media (prefers-reduced-motion: reduce) {
   .marquee-track { animation: none; }
 }
+
+/* the strip is tilted, so its corner sticks out half a pixel: keep phones from scrolling sideways */
+#content { overflow-x: clip; }

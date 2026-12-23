@@ -2,6 +2,7 @@
 // Brooklyn → San Diego poster, and the string lights along the top.
 import * as THREE from 'three';
 import { INK, ROOM } from '../kit.js';
+import { goTo } from '../../lib/dom.js';
 
 export function buildCorkBoard({ scene, box, sphere, canvasTex, grad, clickable }) {
   const board = new THREE.Group();
@@ -13,7 +14,7 @@ export function buildCorkBoard({ scene, box, sphere, canvasTex, grad, clickable 
     ['#ffb3c7', ['CSE 120', 'pset due', 'fri'], 0.02, 0.13, -0.06],
     ['#9fead0', ['ping pong', '@ 6pm 🏓'], 0.28, 0.1, 0.1],
     ['#cfc6ff', ['drink', 'water :)'], -0.2, -0.15, -0.1],
-    ['#ffe27a', ['ship', 'samson.dev'], 0.13, -0.14, 0.05],
+    ['#ffe27a', ['ship', 'my site'], 0.13, -0.14, 0.05],
   ];
   const notes = [];
   noteData.forEach(([c, lines, x, y, r]) => {
@@ -26,8 +27,7 @@ export function buildCorkBoard({ scene, box, sphere, canvasTex, grad, clickable 
     notes.push({ tex, c, lines });
   });
   // the board is where projects get pinned up, so clicking it jumps to "Things I made"
-  board.traverse((o) => o.isMesh && clickable(o, 'see what i made ↓', () =>
-    document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' })));
+  board.traverse((o) => o.isMesh && clickable(o, 'see what i made ↓', () => goTo('projects'), 'projects'));
   return {
     redraw() { notes.forEach((n) => n.tex.userData.redraw((ctx, w, h) => drawNote(ctx, w, h, n.c, n.lines))); },
   };

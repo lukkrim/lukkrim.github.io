@@ -21,14 +21,15 @@ const DAWN = { ...DUSK, sky: ['#1d2560', '#5b5a9e', '#f5a3a0'], key: '#c9b6ff', 
 const GOLDEN_EVENING = {
   ...NIGHT,
   sky: ['#3e5aa6', '#ef8566', '#ffae57'], bg: '#5b4b7c',
-  amb: '#ffc29a', ambI: 1.7, key: '#ffad5e', keyI: 3.0, fill: '#ffaa70', fillI: 1.3,
+  amb: '#ffcdb6', ambI: 2.25, key: '#ffb468', keyI: 3.0, fill: '#ffae8c', fillI: 1.5,
   corner: '#ffc08a', cornerI: 1.2, screenI: 0.5,
-  stars: 0, moon: 0, sun: '#fff1c9', sunA: 1, city: '#4e3f6e', cityLights: 0.3, fairy: 0.75, wall: 0.8, hz: 0.66,
+  stars: 0, moon: 0, sun: '#ffe6a3', sunA: 1, city: '#4e3f6e', cityLights: 0.3, fairy: 0.75, wall: 0.8, hz: 0.66,
 };
 const GOLDEN_MORNING = {
   ...GOLDEN_EVENING,
-  sky: ['#6585d0', '#f4a7a4', '#ffd28f'], bg: '#6a6a9a',
-  amb: '#ffe2bf', key: '#ffc49c', fill: '#ffc896', sun: '#fff6dc', city: '#5f6390',
+  sky: ['#7a97dc', '#f2b0c8', '#ffd9b8'], bg: '#7a78a8',
+  amb: '#ffcfe4', ambI: 2.3, key: '#ffc0b4', keyI: 2.6, fill: '#ffb6d4', fillI: 1.2,
+  corner: '#ffd2dc', sun: '#fff6dc', city: '#6a6a9c',
 };
 const DAY_LOW = {
   ...NIGHT,

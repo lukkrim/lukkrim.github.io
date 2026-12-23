@@ -82,7 +82,7 @@ export function buildRecordPlayer({ scene, box, cyl, sphere, grad, canvasTex, cl
   parts.forEach((o) => clickable(o, label(), () => {
     onBubble?.(playing ? 'paused ☾' : 'now playing ♪', tt);
     onToggle?.();
-  }));
+  }, 'music'));
 
   return {
     setPlaying(on) { playing = on; relabel(); },

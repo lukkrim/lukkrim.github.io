@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { ROOM } from '../kit.js';
 
-export function buildMug({ scene, add, cyl, toon, canvasTex, clickable }, { onBubble }) {
+export function buildMug({ scene, add, cyl, toon, canvasTex, clickable, pad }, { onBubble }) {
   const mug = new THREE.Group();
   mug.position.set(0.55, ROOM.deskY, -0.62);
   scene.add(mug);
@@ -29,6 +29,7 @@ export function buildMug({ scene, add, cyl, toon, canvasTex, clickable }, { onBu
   }
   let steamBoost = 0;
   mug.traverse((o) => o.isMesh && clickable(o, 'sip tea', () => { steamBoost = 1; onBubble?.('still warm ☕', mug); }));
+  pad(new THREE.SphereGeometry(0.12, 12, 8), [0.02, 0.07, 0], mug, tea);
 
   return {
     update(dt, time) {

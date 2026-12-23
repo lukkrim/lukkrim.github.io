@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { ROOM } from '../kit.js';
 
-export function buildShelf({ scene, box, cyl, rod, sphere, clickable }, { onBubble }) {
+export function buildShelf({ scene, box, cyl, rod, sphere, clickable, pad }, { onBubble }) {
   const shelf = new THREE.Group();
   shelf.position.set(1.55, 2.05, ROOM.wz + 0.17);
   scene.add(shelf);
@@ -36,6 +36,8 @@ export function buildShelf({ scene, box, cyl, rod, sphere, clickable }, { onBubb
   const ping = () => { bounce = 1; onBubble?.('ping! … pong!', ball); };
   paddle.traverse((o) => o.isMesh && clickable(o, 'ping pong?', ping));
   clickable(ball, 'ping pong?', ping);
+  pad(new THREE.BoxGeometry(0.28, 0.36, 0.16), [0, 0.02, 0], paddle, ball);
+  pad(new THREE.SphereGeometry(0.07, 12, 8), [0.38, 0.06, 0.02], shelf, ball);
 
   return {
     paddle,

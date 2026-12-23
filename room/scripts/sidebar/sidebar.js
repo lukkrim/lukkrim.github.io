@@ -55,7 +55,7 @@ export function initSidebar() {
   $('#visits').textContent = String(visits).padStart(4, '0');
   $('#yr').textContent = new Date().getFullYear();
 
-  // "babylm pretraining [ / ]" spinner
+  // "babylm research [ / ]" spinner
   const spin = $('.spin');
   const frames = ['|', '/', '—', '\\'];
   let sf = 0;

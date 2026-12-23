@@ -20,10 +20,16 @@ mark.m-mint { background: var(--mint); }
 kbd { font-family: var(--pix); font-size: 1.1em; border: 2px solid currentColor; border-radius: 5px; padding: 0 .35em; }
 .skip { position: absolute; left: -999px; top: 8px; z-index: 100; background: var(--yellow); color: var(--ink); padding: 8px 12px; border: 3px solid var(--ink); }
 .skip:focus { left: 8px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[tabindex="-1"]:focus { outline: none; } /* sections a jump lands on, not controls */
 :focus-visible { outline: 3px dashed var(--yellow); outline-offset: 3px; }
 
 @media (max-width: 720px) {
   body { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

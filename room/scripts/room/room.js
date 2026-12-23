@@ -19,11 +19,14 @@ import { buildCurtains } from './props/curtains.js';
 import { buildRecordPlayer } from './props/record-player.js';
 import { buildFloorPlant } from './props/floor-plant.js';
 import { buildWhiteboard } from './props/whiteboard.js';
+import { buildShadows } from './props/shadows.js';
+import { buildWindowLight } from './props/window-light.js';
 import { lookAt } from './sky-looks.js';
 import { onSky, skipAhead } from '../../../shared/daylight.js';
+import { onWeather } from '../../../shared/weather.js';
 import { reduceMotion } from '../lib/dom.js';
 
-export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
+export function createRoom({ canvas, rain, isBooted, onHover, onBubble, onPan, onMusic }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.NoToneMapping;
@@ -57,13 +60,16 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
   const turntable = buildRecordPlayer(kit, { onBubble, onToggle: () => onMusic?.() });
   const monstera = buildFloorPlant(kit, { onBubble });
   const whiteboard = buildWhiteboard(kit);
+  buildShadows(kit);
+  const windowLight = buildWindowLight(kit);
   const animated = [outside, laptop, mug, plant, cat, shelf, lights, clock, curtains, turntable, monstera];
-  const { clickables } = kit;
+  const { clickables, pads, named } = kit;
 
   // ---------- time of day ----------
   // `sky` eases toward `skyGoal`, so skipping ahead plays like a short time-lapse.
-  const lit = [shell, outside, lamp, laptop, corner, lights];
-  const sky = { elev: 0, morning: 0 }, skyGoal = { elev: 0, morning: 0 };
+  const lit = [shell, outside, lamp, laptop, corner, lights, windowLight];
+  const sky = { elev: 0, morning: 0, cloud: 0 }, skyGoal = { elev: 0, morning: 0, cloud: 0 };
+  const grey = new THREE.Color();
   function applySky() {
     const l = lookAt(sky.elev, sky.morning);
     // closed curtains block most of the window light; the lamp takes over
@@ -74,23 +80,48 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
     l.ambI *= 1 - (0.25 + 0.3 * daylit) * shut;
     l.fillI *= 1 - (0.25 + 0.3 * daylit) * shut;
     l.cornerI *= 1 - 0.4 * shut;
+    // real clouds, by day only: greyer light and no sun (at night the cozy sky stays as it is)
+    const cloud = sky.cloud * Math.min(1, Math.max(0, (sky.elev + 4) / 6));
+    if (cloud > 0) {
+      for (const c of [...l.sky, l.bg, l.amb, l.key, l.fill, l.city]) {
+        const v = c.r * 0.3 + c.g * 0.5 + c.b * 0.2;
+        c.lerp(grey.setRGB(v * 0.95, v, v * 1.08), 0.75 * cloud);
+      }
+      l.keyI *= 1 - 0.3 * cloud;
+      l.sunA *= 1 - cloud;
+    }
+    // how strong the window's light is on the floor: sunlight, or a little moonlight
+    l.patch = (l.sunA * 0.45 + l.moon * 0.12) * (1 - shut);
     l.lampOn = l.elev < 8 || shut > 0.5;
     scene.background.copy(l.bg);
     scene.fog.color.copy(l.bg);
     lit.forEach((p) => p.setLook(l));
   }
   let first = true, lastShut = 0;
-  onSky(({ elev, morning }) => {
+  // Rain in the window: whenever the player's rain button is on, and by day also when it is
+  // really raining in San Diego. A thin cloud or two still counts as sunny.
+  let weather = { rain: 0, cloud: 0 }, rainOn = rain, sunUp = false;
+  function setClouds() {
+    const raining = rainOn || (sunUp && weather.rain > 0);
+    outside.setRain(raining);
+    skyGoal.cloud = Math.max(Math.min(1, Math.max(0, (weather.cloud - 0.35) / 0.5)), raining ? 0.8 : 0);
+  }
+  onWeather((w) => { weather = w; setClouds(); });
+  onSky(({ elev, morning, phase }) => {
     skyGoal.elev = elev;
     skyGoal.morning = morning ? 1 : 0;
+    sunUp = phase === 'day' || phase === 'golden';
+    setClouds();
     if (first) { Object.assign(sky, skyGoal); applySky(); first = false; }
   });
   function stepSky(dt) {
     const de = skyGoal.elev - sky.elev, dm = skyGoal.morning - sky.morning;
-    if (Math.abs(de) < 0.02 && Math.abs(dm) < 0.002) return;
+    const dc = skyGoal.cloud - sky.cloud;
+    if (Math.abs(de) < 0.02 && Math.abs(dm) < 0.002 && Math.abs(dc) < 0.004) return;
     const k = Math.min(1, dt * 2.2);
     sky.elev += de * k;
     sky.morning += dm * k;
+    sky.cloud += dc * k;
     applySky();
   }
 
@@ -134,6 +165,14 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
   const pointer = new THREE.Vector2(9, 9);
   const parallax = new THREE.Vector2();
   let hovered = null, hoverText = null;
+  // What a point of the canvas lands on: the thing itself first, then the roomier invisible
+  // shapes around the thin ones. The window glass gives way to those, being behind them.
+  function pick(at) {
+    raycaster.setFromCamera(at, camera);
+    const hit = raycaster.intersectObjects(clickables, false)[0]?.object;
+    if (hit && !hit.userData.behind) return hit;
+    return raycaster.intersectObjects(pads, false)[0]?.object || hit || null;
+  }
   canvas.addEventListener('pointermove', (e) => {
     const r = canvas.getBoundingClientRect();
     pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -169,10 +208,17 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
     if (dragged) { dragged = false; return; } // a drag is not a click
     const r = canvas.getBoundingClientRect();
     const at = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    raycaster.setFromCamera(at, camera);
-    const hit = raycaster.intersectObjects(clickables, false)[0];
-    hit?.object.userData.action?.();
+    touched = true;
+    pick(at)?.userData.action?.();
   });
+
+  // If nobody has clicked anything after a few seconds, the cat stirs once as a hint
+  let touched = reduceMotion, idle = 0;
+  function hintOnce(dt) {
+    if (touched || !isBooted?.()) return;
+    idle += dt;
+    if (idle > 6) { touched = true; if (progress < 0.4) cat.nudge(); }
+  }
 
   // screen position of an object, for placing the speech bubble
   function project(obj) {
@@ -207,6 +253,7 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
     // on tall phone screens, aim the opening shot further left so the calisthenics corner is in frame
     const portrait = camera.aspect < 0.8;
     lookPath.points[0].set(portrait ? -1.25 : -0.3, portrait ? 1.35 : 1.25, -1.0);
+    outside.setPortrait(portrait);
     posPath.points[0].set(portrait ? 2.4 : 2.9, 2.25, 3.5);
     lookPath.updateArcLengths();
     posPath.updateArcLengths();
@@ -247,13 +294,12 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
     // rain, steam, cat, ping-pong ball, plants, string lights, laptop screen, clock, curtains, record
     animated.forEach((a) => a.update(reduceMotion && a === outside ? 0 : dt, time));
     stepSky(dt);
+    hintOnce(dt);
     if (curtains.closed() !== lastShut) { lastShut = curtains.closed(); applySky(); }
 
     // hover
     if (pointer.x < 5 && p < 0.9) {
-      raycaster.setFromCamera(pointer, camera);
-      const hit = raycaster.intersectObjects(clickables, false)[0];
-      const obj = hit ? hit.object : null;
+      const obj = pick(pointer);
       // also refresh when the same thing's label changes (e.g. "close the curtains" -> "open")
       if (obj !== hovered || (obj && obj.userData.label !== hoverText)) {
         hovered = obj;
@@ -279,7 +325,9 @@ export function createRoom({ canvas, onHover, onBubble, onPan, onMusic }) {
       running = v;
       if (v) { last = performance.now(); requestAnimationFrame(frame); }
     },
-    setRain(v) { outside.setRain(v); },
+    setRain(v) { rainOn = v; setClouds(); },
+    // press one of the things by name, same as clicking it: time, curtains, lamp, music, cat, projects, research
+    act(name) { touched = true; named[name]?.userData.action(); },
     setMusic(on) { turntable.setPlaying(on); },
     nudge(d) { panTarget = Math.max(-1, Math.min(1, panTarget + d)); onPan?.(); },
     project,

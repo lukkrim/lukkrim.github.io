@@ -2,6 +2,7 @@
 // flies into this screen at the end of the scroll.
 import * as THREE from 'three';
 import { INK, ROOM } from '../kit.js';
+import { goTo } from '../../lib/dom.js';
 
 export function buildLaptop({ scene, box, canvasTex, clickable }) {
   const laptop = new THREE.Group();
@@ -29,7 +30,7 @@ export function buildLaptop({ scene, box, canvasTex, clickable }) {
   const screenLight = new THREE.PointLight('#9fb4ff', 0.9, 2.2, 2);
   screenLight.position.set(0, 0.2, 0.25);
   lid.add(screenLight);
-  clickable(screen, 'open it ↓', () => document.getElementById('content')?.scrollIntoView({ behavior: 'smooth' }));
+  laptop.traverse((o) => o.isMesh && clickable(o, 'open it ↓', () => goTo('content')));
 
   let screenTick = 0;
   return {
@@ -64,7 +65,7 @@ function drawScreen(ctx, w, h, t = 0) {
   ctx.fillRect(0, 0, w, 40);
   ctx.fillStyle = '#ffc94a';
   ctx.font = '30px VT323, monospace';
-  ctx.fillText('☾ samson.dev', 18, 29);
+  ctx.fillText('☾ samson\'s room', 18, 29);
   ctx.fillStyle = '#cfd3ff';
   const now = new Date();
   ctx.textAlign = 'right';

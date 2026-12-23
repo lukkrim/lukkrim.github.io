@@ -13,6 +13,14 @@
 .site-switch [aria-current='page'] { background: var(--night); color: var(--yellow); cursor: default; }
 body.is-booting .site-switch { opacity: 0; pointer-events: none; }
 
+/* On phones it belongs to the room and leaves with it, so it never covers the text (the links
+   window has the atrium link too). hero.js sets .reading once the room has faded out. */
+@media (max-width: 720px) {
+  .site-switch { transition: opacity .3s, visibility .3s; }
+  body.reading .site-switch { opacity: 0; visibility: hidden; }
+  html:not(.js) .site-switch, html.late .site-switch, body.no-webgl .site-switch { position: absolute; opacity: 1; visibility: visible; }
+}
+
 @media (max-width: 600px) {
   .site-switch { top: 10px; right: 10px; font-size: 18px; box-shadow: 3px 3px 0 var(--ink); }
   .site-switch > * { padding: 5px 9px 6px; }

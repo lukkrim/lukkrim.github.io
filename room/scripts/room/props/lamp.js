@@ -3,16 +3,17 @@
 import * as THREE from 'three';
 import { ROOM, Y } from '../kit.js';
 
-export function buildLamp({ scene, add, cyl, rod, sphere, toon, glowTex, clickable }, { onBubble }) {
+export function buildLamp({ scene, add, cyl, rod, sphere, toon, glowTex, clickable, pad }, { onBubble }) {
   const lamp = new THREE.Group();
   lamp.position.set(-0.85, ROOM.deskY, -1.18);
   scene.add(lamp);
   const LAMP = '#ff7a8a';
   cyl(0.11, 0.13, 0.04, LAMP, [0, 0.02, 0], lamp);
-  rod([0, 0.04, 0], [-0.04, 0.5, 0.03], 0.016, LAMP, lamp);
-  sphere(0.03, '#2d2b4a', [-0.04, 0.5, 0.03], lamp, 0.006);
-  rod([-0.04, 0.5, 0.03], [0.2, 0.62, 0.2], 0.016, LAMP, lamp);
-  const headPos = new THREE.Vector3(0.24, 0.6, 0.24);
+  // short enough that its head stays below the cat on the windowsill, seen from the opening shot
+  rod([0, 0.04, 0], [-0.04, 0.4, 0.03], 0.016, LAMP, lamp);
+  sphere(0.03, '#2d2b4a', [-0.04, 0.4, 0.03], lamp, 0.006);
+  rod([-0.04, 0.4, 0.03], [0.2, 0.5, 0.2], 0.016, LAMP, lamp);
+  const headPos = new THREE.Vector3(0.24, 0.48, 0.24);
   const lampTarget = new THREE.Vector3(0.55, 0, 0.45);
   const dir = headPos.clone().sub(lampTarget).normalize();
   const head = add(new THREE.ConeGeometry(0.11, 0.17, 28, 1, true), toon(LAMP, { side: THREE.DoubleSide }), null, lamp, 0.008);
@@ -48,7 +49,9 @@ export function buildLamp({ scene, add, cyl, rod, sphere, toon, glowTex, clickab
     setLamp(!lampOn);
     onBubble?.(lampOn ? 'click ✦ light on' : 'click — cozy mode', bulb);
   };
-  lamp.traverse((o) => o.isMesh && clickable(o, 'toggle lamp', toggleLamp));
+  lamp.traverse((o) => o.isMesh && clickable(o, 'toggle lamp', toggleLamp, 'lamp'));
+  pad(new THREE.CylinderGeometry(0.07, 0.15, 0.4, 12), [-0.02, 0.2, 0.015], lamp, head);
+  pad(new THREE.SphereGeometry(0.16, 12, 8), headPos.toArray(), lamp, head);
   return {
     // on after dark or with the curtains closed, off in daylight (until a visitor flips it)
     setLook(l) { if (!byHand && lampOn !== l.lampOn) setLamp(l.lampOn); },

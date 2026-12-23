@@ -22,37 +22,48 @@ export function buildOutside({ scene, canvasTex, glowTex }) {
   sky.position.set(-1, 3, -9);
   scene.add(sky);
 
+  // Soft glow behind the moon and sun. Flat like the sky (a sprite turns to the camera, which
+  // would make one half of it dip behind the sky and cut the glow along a line).
+  const glow = (size, color = '#ffffff') => new THREE.Mesh(
+    new THREE.PlaneGeometry(size, size),
+    new THREE.MeshBasicMaterial({ map: glowTex, color, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })
+  );
+
+  // the moon and sun, moved together to stay in the open glass on phones too (see setPortrait)
+  const inSky = new THREE.Group();
+  scene.add(inSky);
+
   // ---------- moon ----------
   const moonParts = [];
   const moonMat = (color) => {
-    const m = new THREE.MeshBasicMaterial({ color, fog: false, transparent: true });
+    // (no depthWrite: the faded-out moon would punch holes in the sun, which rises in the same spot)
+    const m = new THREE.MeshBasicMaterial({ color, fog: false, transparent: true, depthWrite: false });
     moonParts.push(m);
     return m;
   };
-  const moon = new THREE.Mesh(new THREE.CircleGeometry(0.42, 40), moonMat('#fff3d1'));
-  moon.position.set(-5.0, 2.15, -8.8);
-  scene.add(moon);
-  const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-  moonGlow.scale.set(3.2, 3.2, 1);
+  // (it and the sun sit where the opening shot sees open glass, clear of the right curtain)
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(0.37, 40), moonMat('#fff3d1'));
+  moon.position.set(-5.72, 1.92, -8.8);
+  inSky.add(moon);
+  const moonGlow = glow(3.2);
   moonGlow.position.copy(moon.position).add(new THREE.Vector3(0, 0, 0.01));
-  scene.add(moonGlow);
+  inSky.add(moonGlow);
   moonParts.push(moonGlow.material);
   // craters
   [[-0.1, 0.12, 0.08], [0.14, -0.05, 0.06], [-0.05, -0.18, 0.045]].forEach(([x, y, r]) => {
     const c = new THREE.Mesh(new THREE.CircleGeometry(r, 20), moonMat('#ecdcb4'));
     c.position.set(moon.position.x + x, moon.position.y + y, moon.position.z + 0.02);
-    scene.add(c);
+    inSky.add(c);
   });
 
   // ---------- sun (sits behind the skyline at golden hour, climbs out of view by midday) ----------
-  const sunMat = new THREE.MeshBasicMaterial({ color: '#ffd27a', fog: false, transparent: true, opacity: 0 });
-  const sun = new THREE.Mesh(new THREE.CircleGeometry(0.5, 40), sunMat);
-  sun.position.set(-3.8, 1.8, -8.85);
-  scene.add(sun);
-  const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffd27a', transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-  sunGlow.scale.set(5.5, 5.5, 1);
+  const sunMat = new THREE.MeshBasicMaterial({ color: '#ffd27a', fog: false, transparent: true, opacity: 0, depthWrite: false });
+  const sun = new THREE.Mesh(new THREE.CircleGeometry(0.38, 40), sunMat);
+  sun.position.set(-5.72, 1.8, -8.85);
+  inSky.add(sun);
+  const sunGlow = glow(4, '#ffd27a');
   sunGlow.position.copy(sun.position).add(new THREE.Vector3(0, 0, 0.01));
-  scene.add(sunGlow);
+  inSky.add(sunGlow);
 
   // ---------- stars ----------
   const starGeo = new THREE.BufferGeometry();
@@ -65,8 +76,10 @@ export function buildOutside({ scene, canvasTex, glowTex }) {
   // ---------- city skyline with lit windows ----------
   const cityMat = new THREE.MeshBasicMaterial({ color: '#17153a', fog: false });
   const lightsPos = [];
+  // Seen from the opening shot, these stand in front of the sun and moon, so they stay low
+  const inFrontOfSun = (x) => Math.abs(x + 4.35) < 0.95;
   for (let x = -7; x < 5; x += rand(0.45, 0.9)) {
-    const w = rand(0.35, 0.8), h = rand(0.7, 2.4), z = rand(-7.6, -6.2); // low enough to leave sky in the top of the window
+    const w = rand(0.35, 0.8), h = rand(0.7, inFrontOfSun(x) ? 1.6 : 2.4), z = rand(-7.6, -6.2); // low enough to leave sky in the top of the window
     const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.4), cityMat);
     b.position.set(x, h / 2 - 0.4, z);
     scene.add(b);
@@ -93,22 +106,28 @@ export function buildOutside({ scene, canvasTex, glowTex }) {
   const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: '#b7c6ff', transparent: true, opacity: 0.5, fog: false }));
   scene.add(rain);
 
+  // pale streaks on a dark sky, dark ones on a light sky
+  const RAIN_NIGHT = new THREE.Color('#b7c6ff'), RAIN_DAY = new THREE.Color('#4f638c');
+
   let starLevel = 1;
 
   return {
     setRain(v) { rain.visible = v; },
+    // the opening shot on phones looks through the window at another angle
+    setPortrait(on) { inSky.position.x = on ? -0.27 : 0; },
     setLook(l) {
       l.sky.forEach((c, i) => { skyColors[i] = '#' + c.getHexString(); });
       hz = l.hz;
       skyTex.userData.redraw(paintSky);
       moonParts.forEach((m) => { m.opacity = l.moon; });
       starLevel = l.stars;
+      rain.material.color.lerpColors(RAIN_NIGHT, RAIN_DAY, l.wall);
       stars.visible = starLevel > 0.01;
       sunMat.color.copy(l.sun);
       sunMat.opacity = l.sunA;
       sunGlow.material.color.copy(l.sun);
-      sunGlow.material.opacity = l.sunA * 0.9;
-      sun.position.y = sunGlow.position.y = 1.75 + Math.max(0, l.elev) * 0.08;
+      sunGlow.material.opacity = l.sunA * 0.45;
+      sun.position.y = sunGlow.position.y = 1.68 + l.elev * (l.elev > 0 ? 0.08 : 0.2); // drops behind the skyline as it sets
       cityMat.color.copy(l.city);
       cityLights.material.opacity = l.cityLights;
       cityLights.visible = l.cityLights > 0.01;

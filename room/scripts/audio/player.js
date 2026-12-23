@@ -4,6 +4,8 @@
 import { $ } from '../lib/dom.js';
 import { isBooted } from '../intro/boot.js';
 import { heroProgress } from '../hero/hero.js';
+import { onSky } from '../../../shared/daylight.js';
+import { onWeather } from '../../../shared/weather.js';
 
 export function initPlayer(radio) {
   const player = $('#player');
@@ -15,10 +17,18 @@ export function initPlayer(radio) {
 
   playBtn.addEventListener('click', () => radio.toggle());
   $('#p-skip').addEventListener('click', () => { if (!radio.playing) radio.play(); else radio.skip(); });
-  $('#p-rain').addEventListener('click', (e) => {
-    radio.setRain(!radio.rainOn);
-    e.currentTarget.classList.toggle('on', radio.rainOn);
-  });
+  // The rain button starts out matching the window: cozy rain after dark, and by day only when
+  // it is really raining in San Diego. Once someone presses it, it stays how they left it.
+  const rainBtn = $('#p-rain');
+  let sunUp = false, wet = false, rainByHand = false;
+  const followSky = () => {
+    const rain = !sunUp || wet;
+    if (!rainByHand && rain !== radio.rainOn) radio.setRain(rain);
+  };
+  radio.on('rain', (on) => rainBtn.classList.toggle('on', on));
+  rainBtn.addEventListener('click', () => { rainByHand = true; radio.setRain(!radio.rainOn); });
+  onSky(({ phase }) => { sunUp = phase === 'day' || phase === 'golden'; followSky(); });
+  onWeather(({ rain }) => { wet = rain > 0; followSky(); });
   $('#p-vol').addEventListener('input', (e) => radio.setVolume(+e.target.value));
   function setOpen(open) {
     player.classList.toggle('min', !open);
@@ -29,14 +39,22 @@ export function initPlayer(radio) {
   $('#p-min').addEventListener('click', () => { setOpen(false); pill.focus(); });
   pill.addEventListener('click', () => { setOpen(true); playBtn.focus(); });
   // it covers text down in the page, so it closes on the way there (opening it there keeps it open)
-  let reading = false;
+  let reading = false, lastY = scrollY;
   window.addEventListener('scroll', () => {
     const now = heroProgress() > 0.95;
     if (now && !reading) setOpen(false);
     reading = now;
+    // on phones even the pill is in the way: it tucks away while scrolling down and comes back
+    // on the way up (player.css leaves it alone while music plays or it has the keyboard)
+    const dy = scrollY - lastY;
+    if (Math.abs(dy) > 4 || !now) {
+      pill.classList.toggle('tucked', now && dy > 0);
+      lastY = scrollY;
+    }
   }, { passive: true });
   window.addEventListener('keydown', (e) => {
-    if (!isBooted() || e.target.matches('input, textarea')) return;
+    if (!isBooted() || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; // Cmd+M is "minimize"
+    if (e.target.matches('input, textarea')) return;
     if (e.key === 'm' || e.key === 'M') radio.toggle();
   });
 
